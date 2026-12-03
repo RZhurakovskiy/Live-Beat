@@ -27,9 +27,13 @@ const OPTIONS = [
 export function SensorModeScreen({ navigation }: RootStackScreenProps<'SensorMode'>) {
   const setSensorMode = useSessionStore((state) => state.setSensorMode);
 
-  /** Запоминает выбранный режим и открывает список тренировок. */
+  /** Открывает подключение датчика, если оно нужно для выбранного варианта. */
   function chooseMode(mode: SensorMode) {
     setSensorMode(mode);
+    if (mode === 'withSensor' && useSessionStore.getState().connectionStatus !== 'connected') {
+      navigation.navigate('ScanDevice', { source: 'sensorMode' });
+      return;
+    }
     navigation.navigate('Tabs', { screen: 'Workout' });
   }
 

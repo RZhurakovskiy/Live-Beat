@@ -1,17 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
+import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Device } from 'react-native-ble-plx';
 import { connectAndSubscribe } from '../ble/connectionManager';
 import { pickAdvertisedName } from '../ble/deviceInfo';
 import {
-  getBluetoothReadiness,
   openBluetoothSettings,
   requestBlePermissions,
   requestEnableBluetooth,
   scanForHeartRateDevices,
-  waitForPoweredOn,
+  subscribeBluetoothReadiness,
 } from '../ble/heartRate';
 import { BottomCta } from '../components/BottomCta';
 import { ScanPulse } from '../components/ScanPulse';
@@ -33,19 +32,21 @@ interface Found {
   rssi: number | null;
 }
 
-type Phase = 'scanning' | 'found' | 'error' | 'bluetooth-off';
+type Phase = 'scanning' | 'found' | 'error' | 'bluetooth-off' | 'permission' | 'reconnecting';
 
 /**
- * Сопряжение с датчиком, модальный экран. Три состояния: поиск (радар), найдено
- * (список с уровнем сигнала), ошибка. Тап по строке выбирает ремень, подключает
- * нижняя кнопка.
+ * Подключает известный датчик или ищет новый после выдачи разрешений и включения Bluetooth.
+ * При входе с экрана выбора режима после подключения открывает вкладку «Тренировка».
  */
-export function ScanDeviceScreen({ navigation }: Props) {
+export function ScanDeviceScreen({ navigation, route }: Props) {
   // useState: список, выбор, загрузка и ошибка рисуются на экране.
   const [devices, setDevices] = useState<Found[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [connecting, setConnecting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [permissionDenied, setPermissionDenied] = useState(false);
+  const [knownName, setKnownName] = useState<string | null>(null);
+  const [search, setSearch] = useState(() => ({ tryKnown: route.params !== undefined }));
   // useState: от него зависит, показывать ли «Bluetooth выключен» вместо радара.
   const [bluetoothOff, setBluetoothOff] = useState(false);
   // useRef, а не useState: флаг «экран ещё открыт» читает асинхронный `startScan` после ожидания
@@ -63,50 +64,90 @@ export function ScanDeviceScreen({ navigation }: Props) {
     stopScan.current = null;
   }, []);
 
-  const startScan = useCallback(async () => {
-    setError(null);
-    const permitted = await requestBlePermissions();
-    if (!permitted) {
-      setError('Нет разрешения на использование Bluetooth');
-      return;
-    }
-    // Выключенный Bluetooth называем прямо: иначе экран молча показывал бы вечный радар. Поиск
-    // начнётся сам, как только его включат в шторке или кнопкой.
-    if ((await getBluetoothReadiness()) === 'off') setBluetoothOff(true);
-    await waitForPoweredOn();
-    setBluetoothOff(false);
-    if (!alive.current) return;
-
-    stopScan.current = scanForHeartRateDevices(
-      (device: Device) => {
-        // Знакомый ремень показываем под уже опознанной моделью, как везде в приложении,
-        // остальные под лучшим из имён, что пришли в эфире.
-        const known = useSessionStore.getState().lastKnownDevice;
-        const name =
-          known?.id === device.id ? known.name : (pickAdvertisedName(device.name, device.localName) ?? 'Пульсометр');
-        setDevices((prev) => {
-          const entry: Found = { id: device.id, name, rssi: device.rssi };
-          const index = prev.findIndex((d) => d.id === device.id);
-          // Повторные рекламные пакеты несут свежий RSSI, поэтому запись заменяется,
-          // а не пропускается: так полоски сигнала остаются живыми.
-          if (index === -1) return [...prev, entry];
-          const next = [...prev];
-          next[index] = entry;
-          return next;
-        });
-      },
-      () => setError('Ошибка сканирования Bluetooth'),
-    );
-  }, []);
+  const fromModeSelection = route.params?.source === 'sensorMode';
+  const finish = useCallback(() => {
+    if (!navigation.isFocused()) return;
+    if (fromModeSelection) navigation.replace('Tabs', { screen: 'Workout' });
+    else navigation.goBack();
+  }, [fromModeSelection, navigation]);
 
   useEffect(() => {
     alive.current = true;
-    startScan();
+    let active = true;
+    let started = false;
+    let unsubscribe: (() => void) | undefined;
+    setError(null);
+    setPermissionDenied(false);
+    setBluetoothOff(false);
+    setKnownName(null);
+
+    /** Ищет новые датчики или подхватывает уже известный ремень. */
+    async function connectOrScan() {
+      const known = search.tryKnown ? useSessionStore.getState().lastKnownDevice : null;
+      if (known) {
+        setKnownName(known.name);
+        try {
+          await connectAndSubscribe(known.id, known.name);
+          if (active) finish();
+          return;
+        } catch {
+          if (!active) return;
+        } finally {
+          if (active) setKnownName(null);
+        }
+      }
+
+      stopScan.current = scanForHeartRateDevices(
+        (device: Device) => {
+          if (!active) return;
+          const saved = useSessionStore.getState().lastKnownDevice;
+          const name =
+            saved?.id === device.id ? saved.name : (pickAdvertisedName(device.name, device.localName) ?? 'Пульсометр');
+          setDevices((prev) => {
+            const entry: Found = { id: device.id, name, rssi: device.rssi };
+            const index = prev.findIndex((d) => d.id === device.id);
+            if (index === -1) return [...prev, entry];
+            const next = [...prev];
+            next[index] = entry;
+            return next;
+          });
+        },
+        () => { if (active) setError('Ошибка сканирования Bluetooth'); },
+      );
+    }
+
+    /** Проверяет разрешение и начинает подключение только на включённом адаптере. */
+    async function prepareBluetooth() {
+      const permitted = await requestBlePermissions();
+      if (!active) return;
+      if (!permitted) {
+        setPermissionDenied(true);
+        return;
+      }
+      unsubscribe = subscribeBluetoothReadiness((state) => {
+        if (!active || started) return;
+        setPermissionDenied(state === 'unauthorized');
+        setBluetoothOff(state === 'off');
+        if (state === 'unsupported') setError('Bluetooth недоступен на этом устройстве');
+        if (state !== 'ready') return;
+        started = true;
+        setError(null);
+        void connectOrScan().catch(() => {
+          if (active) setError('Не удалось начать поиск датчиков');
+        });
+      });
+    }
+
+    void prepareBluetooth().catch(() => {
+      if (active) setError('Не удалось проверить Bluetooth');
+    });
     return () => {
+      active = false;
       alive.current = false;
+      unsubscribe?.();
       stop();
     };
-  }, [startScan, stop]);
+  }, [finish, search, stop]);
 
   // Первый найденный ремень выбирается сам, чтобы кнопка подключения работала сразу.
   // Рекомендуемый перехватывает выбор, если появится позже.
@@ -121,7 +162,7 @@ export function ScanDeviceScreen({ navigation }: Props) {
 
   const handleConnect = async () => {
     const device = devices.find((d) => d.id === selectedId);
-    if (!device) return;
+    if (!device || connecting) return;
     // Сначала останавливаем сканирование: на Android идущий поиск делает
     // подключение медленнее и ненадёжнее.
     stop();
@@ -129,33 +170,37 @@ export function ScanDeviceScreen({ navigation }: Props) {
     setError(null);
     try {
       await connectAndSubscribe(device.id, device.name);
-      navigation.goBack();
+      if (alive.current) finish();
     } catch {
-      setError('Не удалось подключиться');
+      if (alive.current) setError('Не удалось подключиться');
     } finally {
-      setConnecting(false);
+      if (alive.current) setConnecting(false);
     }
   };
 
   const handleRetry = () => {
-    setError(null);
-    startScan();
+    setSearch({ tryKnown: search.tryKnown });
   };
 
   const handlePickAnother = () => {
-    setError(null);
     setDevices([]);
     setSelectedId(null);
-    startScan();
+    setSearch({ tryKnown: false });
   };
 
-  const phase: Phase = bluetoothOff ? 'bluetooth-off' : error ? 'error' : devices.length > 0 ? 'found' : 'scanning';
+  let phase: Phase = devices.length > 0 ? 'found' : 'scanning';
+  if (knownName) phase = 'reconnecting';
+  if (error) phase = 'error';
+  if (bluetoothOff) phase = 'bluetooth-off';
+  if (permissionDenied) phase = 'permission';
 
   const SUBTITLE: Record<Phase, string> = {
     scanning: 'Ищем пульсометры в радиусе действия Bluetooth. Поднесите датчик ближе.',
     found: 'Выберите датчик для подключения. Мы рекомендуем использовать Magene H64 для максимальной точности.',
     error: 'Возникла проблема при установлении связи с пульсометром.',
     'bluetooth-off': 'Чтобы найти датчик, нужен включённый Bluetooth.',
+    permission: 'Разрешите LiveBeat искать устройства поблизости.',
+    reconnecting: 'Пробуем подключить последний использованный датчик.',
   };
 
   const BADGE: Record<Phase, { label: string; tone: 'neutral' | 'success' | 'warning' | 'danger' }> = {
@@ -163,6 +208,8 @@ export function ScanDeviceScreen({ navigation }: Props) {
     found: { label: 'НАЙДЕНО', tone: 'success' },
     error: { label: 'ОШИБКА', tone: 'danger' },
     'bluetooth-off': { label: 'BLUETOOTH ВЫКЛ', tone: 'warning' },
+    permission: { label: 'НУЖЕН ДОСТУП', tone: 'warning' },
+    reconnecting: { label: 'ПОДКЛЮЧЕНИЕ', tone: 'neutral' },
   };
 
   return (
@@ -170,7 +217,7 @@ export function ScanDeviceScreen({ navigation }: Props) {
       <ScreenHeader dotColor={colors.green} badge={BADGE[phase].label} badgeTone={BADGE[phase].tone} />
 
       <View style={styles.titleWrap}>
-        <ScreenTitle title="Поиск датчика" subtitle={SUBTITLE[phase]} />
+        <ScreenTitle title={phase === 'reconnecting' ? 'Подключение датчика' : 'Поиск датчика'} subtitle={SUBTITLE[phase]} />
       </View>
 
       {phase === 'scanning' && (
@@ -178,6 +225,21 @@ export function ScanDeviceScreen({ navigation }: Props) {
           <ScanPulse />
           <Text style={styles.centerTitle}>Поиск устройств поблизости…</Text>
           <Text style={styles.centerHint}>Убедитесь, что датчик включён и находится рядом</Text>
+        </View>
+      )}
+
+      {phase === 'reconnecting' && (
+        <View style={styles.center}>
+          <ScanPulse />
+          <Text style={styles.centerTitle} accessibilityLiveRegion="polite">{knownName}</Text>
+          <Text style={styles.centerHint}>Если датчик недоступен, откроется поиск.</Text>
+        </View>
+      )}
+
+      {phase === 'permission' && (
+        <View style={styles.center}>
+          <Text style={styles.centerTitle}>Разрешите доступ к Bluetooth</Text>
+          <Text style={styles.centerHint}>Если Android больше не показывает запрос, откройте настройки приложения.</Text>
         </View>
       )}
 
@@ -230,8 +292,17 @@ export function ScanDeviceScreen({ navigation }: Props) {
         </ScrollView>
       )}
 
-      {phase === 'scanning' && (
+      {(phase === 'scanning' || phase === 'reconnecting') && (
         <BottomCta label="Отмена" variant="outline" onPress={() => navigation.goBack()} />
+      )}
+
+      {phase === 'permission' && (
+        <BottomCta
+          label="Повторить"
+          onPress={handleRetry}
+          secondaryLabel="Открыть настройки"
+          onSecondaryPress={() => { Linking.openSettings().catch(() => {}); }}
+        />
       )}
 
       {phase === 'bluetooth-off' && (

@@ -22,7 +22,7 @@ export type RootStackParamList = {
   Profile: undefined;
   SensorMode: undefined;
   Tabs: NavigatorScreenParams<TabParamList> | undefined;
-  ScanDevice: undefined;
+  ScanDevice: { source: 'sensorMode' | 'workout' } | undefined;
   ActiveWorkout: undefined;
   WorkoutSummary: { session: WorkoutSession };
   SessionDetails: { sessionId: string };

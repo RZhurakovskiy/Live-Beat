@@ -4,7 +4,7 @@ import { Alert, AppState, Linking, ScrollView, StyleSheet, Text, TouchableOpacit
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BLUETOOTH_OFF_FOOTER } from '../ble/bluetoothState';
 import { connectAndSubscribe } from '../ble/connectionManager';
-import { requestEnableBluetooth, subscribeBluetoothReadiness } from '../ble/heartRate';
+import { subscribeBluetoothReadiness } from '../ble/heartRate';
 import { BottomCta } from '../components/BottomCta';
 import { ActivityGrid } from '../components/ActivityGrid';
 import { IntervalCard } from '../components/IntervalCard';
@@ -50,7 +50,6 @@ export function HomeScreen({ navigation }: Props) {
   const [targetZoneRange, setTargetZoneRange] = useState<TargetZoneRange | null>(null);
   const [intervalConfig, setIntervalConfig] = useState<IntervalSettings>(() => presetConfig('tabata'));
   const [starting, setStarting] = useState(false);
-  const [reconnecting, setReconnecting] = useState(false);
   const [locationState, setLocationState] = useState<LocationReadiness>('no-permission');
   // useState: подпись про датчик и бейдж вверху зависят от того, включён ли Bluetooth.
   const [bluetoothOff, setBluetoothOff] = useState(false);
@@ -63,6 +62,7 @@ export function HomeScreen({ navigation }: Props) {
   const startWorkout = useSessionStore((s) => s.startWorkout);
 
   const isConnected = connectionStatus === 'connected';
+  const reconnecting = connectionStatus === 'connecting' || connectionStatus === 'reconnecting';
   const activity = activityOf(mode);
 
   /** Статус Bluetooth относится только к варианту с пульсометром. */
@@ -95,14 +95,14 @@ export function HomeScreen({ navigation }: Props) {
     }, []),
   );
 
-  /** Пробует подключить последний ремень после выбора режима с пульсометром. */
+  /** Возвращаем связь с известным ремнём, когда уже начатая тренировка восстановилась. */
   useEffect(() => {
-    if (withoutSensor || attemptedAutoReconnect.current) return;
+    if (!hasActiveWorkout || withoutSensor || attemptedAutoReconnect.current) return;
     if (connectionStatus === 'disconnected' && lastKnownDevice) {
       attemptedAutoReconnect.current = true;
       connectAndSubscribe(lastKnownDevice.id, lastKnownDevice.name).catch(() => {});
     }
-  }, [withoutSensor, connectionStatus, lastKnownDevice]);
+  }, [hasActiveWorkout, withoutSensor, connectionStatus, lastKnownDevice]);
 
   /** Возвращает на экран восстановленной тренировки. */
   useEffect(() => {
@@ -119,28 +119,8 @@ export function HomeScreen({ navigation }: Props) {
     navigation.navigate('WorkoutSummary', { session: pendingSession });
   }, [pendingSession, navigation]);
 
-  // Строка внизу заодно путь обратно к датчику: есть знакомый ремень, подключаемся к
-  // нему, нет, открываем сопряжение.
-  const handleSensorTap = async () => {
-    if (isConnected) return;
-    // Выключенный Bluetooth сначала просим включить: без него подключаться не к чему.
-    if (bluetoothOff) {
-      requestEnableBluetooth();
-      return;
-    }
-    if (!lastKnownDevice) {
-      navigation.navigate('ScanDevice');
-      return;
-    }
-    setReconnecting(true);
-    try {
-      await connectAndSubscribe(lastKnownDevice.id, lastKnownDevice.name);
-    } catch {
-      navigation.navigate('ScanDevice');
-    } finally {
-      setReconnecting(false);
-    }
-  };
+  /** Подключение с вкладки использует тот же экран разрешений и поиска. */
+  const handleSensorTap = () => navigation.navigate('ScanDevice', { source: 'workout' });
 
   const handleStart = async () => {
     if (activity.timer === 'interval' && !isValidConfig(intervalConfig)) {

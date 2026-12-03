@@ -1,5 +1,5 @@
 import { Linking, PermissionsAndroid, Platform } from 'react-native';
-import { BleError, BleManager, Device, State } from 'react-native-ble-plx';
+import { BleError, BleManager, Device } from 'react-native-ble-plx';
 import { BluetoothReadiness, readinessFromBleState } from './bluetoothState';
 import type { BleLink } from './connectionSupervisor';
 import { bytesToText } from './deviceInfo';
@@ -71,11 +71,6 @@ export async function checkBlePermissions(): Promise<boolean> {
   return PermissionsAndroid.check(PermissionsAndroid.PERMISSIONS.ACCESS_FINE_LOCATION);
 }
 
-/** Включён ли Bluetooth на телефоне сейчас. Разрешений не проверяет, это отдельный вопрос. */
-export async function getBluetoothReadiness(): Promise<BluetoothReadiness> {
-  return readinessFromBleState(await manager.state());
-}
-
 /**
  * Следит за состоянием адаптера и сразу сообщает текущее. Возвращает функцию отписки.
  * Нужна, чтобы подпись «Bluetooth выключен» появлялась и пропадала сама, когда его включают
@@ -106,18 +101,6 @@ export async function requestEnableBluetooth(): Promise<void> {
   } catch {
     await openBluetoothSettings();
   }
-}
-
-/** Ждёт, пока Bluetooth включится. Если он уже включён, выполняется сразу. */
-export function waitForPoweredOn(): Promise<void> {
-  return new Promise((resolve) => {
-    const subscription = manager.onStateChange((state) => {
-      if (state === State.PoweredOn) {
-        subscription.remove();
-        resolve();
-      }
-    }, true);
-  });
 }
 
 // На Android одновременно идёт только одно BLE-сканирование: второй startDeviceScan
