@@ -7,6 +7,9 @@ export const WORKOUT_MODES = ['treadmill', 'outdoor', 'cycling', 'gym', 'crossfi
 /** Вид тренировки. Чем виды отличаются, описано в `workout/activities.ts`. */
 export type WorkoutMode = (typeof WORKOUT_MODES)[number];
 
+/** Выбранное использование пульсометра на текущий запуск приложения. */
+export type SensorMode = 'withSensor' | 'withoutSensor';
+
 /** Проверяет, что значение из базы или файла это известный режим тренировки. */
 export function isWorkoutMode(value: unknown): value is WorkoutMode {
   return typeof value === 'string' && (WORKOUT_MODES as readonly string[]).includes(value);

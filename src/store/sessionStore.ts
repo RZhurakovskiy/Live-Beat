@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { getKnownDevice } from '../db/database';
-import { HrSample, IntervalSettings, PauseInterval, RoutePoint, WorkoutMode, WorkoutSession } from '../types';
+import { HrSample, IntervalSettings, PauseInterval, RoutePoint, SensorMode, WorkoutMode, WorkoutSession } from '../types';
 import type { RestTimer } from '../utils/intervals';
 import { bpmBefore, probeAccepts, RecoveryProbe } from '../utils/recovery';
 import { pausesUntil, resumedFrom } from '../workout/workoutTime';
@@ -50,6 +50,7 @@ export interface ActiveWorkout {
 }
 
 interface SessionState {
+  sensorMode: SensorMode;
   connectionStatus: BleConnectionStatus;
   sensorContact: SensorContactStatus;
   connectedDevice: KnownDevice | null;
@@ -80,6 +81,7 @@ interface SessionState {
    */
   recoveryProbe: RecoveryProbe | null;
 
+  setSensorMode: (mode: SensorMode) => void;
   setConnectionStatus: (status: BleConnectionStatus) => void;
   setSensorContact: (contact: SensorContactStatus) => void;
   setConnectedDevice: (device: KnownDevice | null) => void;
@@ -108,6 +110,7 @@ interface SessionState {
  * автосохранение черновика зовут `getState()` и `subscribe()` напрямую.
  */
 export const useSessionStore = create<SessionState>((set, get) => ({
+  sensorMode: 'withSensor',
   connectionStatus: 'disconnected',
   sensorContact: 'unknown',
   connectedDevice: null,
@@ -118,6 +121,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   pendingSession: null,
   recoveryProbe: null,
 
+  setSensorMode: (sensorMode) => set({ sensorMode }),
   setConnectionStatus: (status) => set({ connectionStatus: status }),
   setSensorContact: (contact) => set({ sensorContact: contact }),
   setConnectedDevice: (device) => set({ connectedDevice: device }),

@@ -16,11 +16,11 @@ describe('resolveInitialRoute', () => {
     expect(resolveInitialRoute({ ...freshLaunch, seenWelcome: true })).toBe('Profile');
   });
 
-  it('opens the workout tab on a normal launch with a saved profile', () => {
-    expect(resolveInitialRoute({ ...freshLaunch, hasProfile: true, seenWelcome: true })).toBe('Tabs');
+  it('opens the sensor choice on a normal launch with a saved profile', () => {
+    expect(resolveInitialRoute({ ...freshLaunch, hasProfile: true, seenWelcome: true })).toBe('SensorMode');
   });
 
-  it('uses the workout tab when restoring a draft', () => {
+  it('lets the workout tab restore existing work before offering a new sensor choice', () => {
     expect(resolveInitialRoute({ ...freshLaunch, hasProfile: true, hasWorkoutToRestore: true })).toBe('Tabs');
     expect(resolveInitialRoute({ ...freshLaunch, hasWorkoutToRestore: true })).toBe('Tabs');
   });

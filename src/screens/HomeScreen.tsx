@@ -40,9 +40,8 @@ const OUTDOOR_FOOTER: Record<LocationReadiness, { text: string; tone: 'ok' | 'wa
 
 /**
  * Вкладка «Тренировка»: выбор режима, целевая зона и старт. Без подключённого
- * датчика старт недоступен; строка внизу ведёт к датчику. При монтировании один
- * раз пробует подключиться к знакомому ремню, а после выгрузки приложения
- * возвращает на недоконченную тренировку или на её итоги.
+ * датчика старт недоступен; строка внизу ведёт к подключению. После выгрузки
+ * приложения возвращает на недоконченную тренировку или на её итоги.
  */
 export function HomeScreen({ navigation }: Props) {
   // useState: всё это видно на экране (выбранный режим, зона, загрузка на кнопке,
@@ -55,17 +54,22 @@ export function HomeScreen({ navigation }: Props) {
   const [locationState, setLocationState] = useState<LocationReadiness>('no-permission');
   // useState: подпись про датчик и бейдж вверху зависят от того, включён ли Bluetooth.
   const [bluetoothOff, setBluetoothOff] = useState(false);
+  const withoutSensor = useSessionStore((s) => s.sensorMode === 'withoutSensor');
   const connectionStatus = useSessionStore((s) => s.connectionStatus);
   const connectedDevice = useSessionStore((s) => s.connectedDevice);
   const batteryPercent = useSessionStore((s) => s.batteryPercent);
   const lastKnownDevice = useSessionStore((s) => s.lastKnownDevice);
+  const hasActiveWorkout = useSessionStore((s) => s.activeWorkout !== null);
   const startWorkout = useSessionStore((s) => s.startWorkout);
 
   const isConnected = connectionStatus === 'connected';
   const activity = activityOf(mode);
 
-  // Подпись сама появляется и пропадает, когда Bluetooth выключают или включают в шторке.
-  useEffect(() => subscribeBluetoothReadiness((readiness) => setBluetoothOff(readiness === 'off')), []);
+  /** Статус Bluetooth относится только к варианту с пульсометром. */
+  useEffect(() => {
+    if (withoutSensor) return;
+    return subscribeBluetoothReadiness((readiness) => setBluetoothOff(readiness === 'off'));
+  }, [withoutSensor]);
 
   // useRef, а не useState: одноразовый предохранитель «уже пробовали подключиться».
   // На экране он не виден. Состояние дало бы лишнюю перерисовку, а попав в
@@ -91,18 +95,16 @@ export function HomeScreen({ navigation }: Props) {
     }, []),
   );
 
-  // Один раз пробуем подключиться к знакомому ремню, без повторов: вне тренировки
-  // цикл повторов не работает, чтобы забытый в ящике ремень не занимал радио.
+  /** Пробует подключить последний ремень после выбора режима с пульсометром. */
   useEffect(() => {
-    if (attemptedAutoReconnect.current) return;
+    if (withoutSensor || attemptedAutoReconnect.current) return;
     if (connectionStatus === 'disconnected' && lastKnownDevice) {
       attemptedAutoReconnect.current = true;
       connectAndSubscribe(lastKnownDevice.id, lastKnownDevice.name).catch(() => {});
     }
-  }, [connectionStatus, lastKnownDevice]);
+  }, [withoutSensor, connectionStatus, lastKnownDevice]);
 
-  // Тренировка восстановлена после выгрузки приложения: сразу возвращаемся в неё.
-  const hasActiveWorkout = useSessionStore((s) => s.activeWorkout !== null);
+  /** Возвращает на экран восстановленной тренировки. */
   useEffect(() => {
     if (!hasActiveWorkout) return;
     beginWorkoutService();
@@ -198,17 +200,17 @@ export function HomeScreen({ navigation }: Props) {
   return (
     <SafeAreaView style={styles.safe}>
       <ScreenHeader
-        badge={isConnected ? 'ГОТОВ К СТАРТУ' : 'НЕТ ДАТЧИКА'}
-        badgeTone={isConnected ? 'neutral' : 'warning'}
+        badge={withoutSensor ? 'БЕЗ ПУЛЬСОМЕТРА' : isConnected ? 'ГОТОВ К СТАРТУ' : 'НЕТ ДАТЧИКА'}
+        badgeTone={withoutSensor || isConnected ? 'neutral' : 'warning'}
       />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <ScreenTitle
           title="Режим тренировки"
-          subtitle="Выберите тип активности. LiveBeat автоматически настроит датчики и GPS."
+          subtitle="Выберите тип активности."
         />
 
-        <TargetZoneCard value={targetZoneRange} onChange={setTargetZoneRange} />
+        {!withoutSensor && <TargetZoneCard value={targetZoneRange} onChange={setTargetZoneRange} />}
 
         <ActivityGrid selected={mode} onSelect={setMode} />
         <ModeCard
@@ -223,22 +225,26 @@ export function HomeScreen({ navigation }: Props) {
       <BottomCta
         label="Начать тренировку"
         onPress={handleStart}
-        disabled={!isConnected}
+        disabled={withoutSensor || !isConnected}
         loading={starting}
       />
-      <TouchableOpacity
-        style={styles.sensorLine}
-        activeOpacity={isConnected ? 1 : 0.7}
-        onPress={handleSensorTap}
-        disabled={isConnected || reconnecting}
-      >
-        <View style={[styles.sensorDot, isConnected ? styles.dotOn : styles.dotOff]} />
-        <Text style={styles.sensorText}>
-          {sensorFooter}
-          {isConnected && connectedDevice ? ` · ${connectedDevice.name}` : ''}
-        </Text>
-      </TouchableOpacity>
-      {isConnected && <SensorBattery percent={batteryPercent} />}
+      {!withoutSensor && (
+        <>
+          <TouchableOpacity
+            style={styles.sensorLine}
+            activeOpacity={isConnected ? 1 : 0.7}
+            onPress={handleSensorTap}
+            disabled={isConnected || reconnecting}
+          >
+            <View style={[styles.sensorDot, isConnected ? styles.dotOn : styles.dotOff]} />
+            <Text style={styles.sensorText}>
+              {sensorFooter}
+              {isConnected && connectedDevice ? ` · ${connectedDevice.name}` : ''}
+            </Text>
+          </TouchableOpacity>
+          {isConnected && <SensorBattery percent={batteryPercent} />}
+        </>
+      )}
     </SafeAreaView>
   );
 }

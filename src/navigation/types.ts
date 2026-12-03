@@ -20,6 +20,7 @@ export type TabParamList = {
 export type RootStackParamList = {
   Welcome: undefined;
   Profile: undefined;
+  SensorMode: undefined;
   Tabs: NavigatorScreenParams<TabParamList> | undefined;
   ScanDevice: undefined;
   ActiveWorkout: undefined;

@@ -14,6 +14,6 @@ interface LaunchState {
 /** Выбирает экран запуска с учётом профиля, приветствия и незавершённой тренировки. */
 export function resolveInitialRoute({ profileLoaded, hasProfile, seenWelcome, hasWorkoutToRestore }: LaunchState) {
   if (!profileLoaded || hasWorkoutToRestore) return 'Tabs';
-  if (hasProfile) return 'Tabs';
+  if (hasProfile) return 'SensorMode';
   return seenWelcome ? 'Profile' : 'Welcome';
 }

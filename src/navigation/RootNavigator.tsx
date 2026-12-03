@@ -3,6 +3,7 @@ import { ActiveWorkoutScreen } from '../screens/ActiveWorkoutScreen';
 import { BleLogScreen } from '../screens/BleLogScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { ScanDeviceScreen } from '../screens/ScanDeviceScreen';
+import { SensorModeScreen } from '../screens/SensorModeScreen';
 import { SessionDetailsScreen } from '../screens/SessionDetailsScreen';
 import { StatsScreen } from '../screens/StatsScreen';
 import { WelcomeScreen } from '../screens/WelcomeScreen';
@@ -23,6 +24,7 @@ export function RootNavigator({ initialRouteName }: Props) {
     <Stack.Navigator initialRouteName={initialRouteName} screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Welcome" component={WelcomeScreen} />
       <Stack.Screen name="Profile" component={ProfileScreen} />
+      <Stack.Screen name="SensorMode" component={SensorModeScreen} />
       <Stack.Screen name="Tabs" component={TabNavigator} />
       <Stack.Screen name="ScanDevice" component={ScanDeviceScreen} options={{ presentation: 'modal' }} />
       {/* Идущая тренировка накрывает вкладки: уйти от неё жестом или вкладкой нельзя. */}
