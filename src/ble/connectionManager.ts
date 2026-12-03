@@ -14,11 +14,10 @@ import { parseHeartRateMeasurement } from './hrParser';
 const MIN_VALID_BPM = 20;
 
 /**
- * Нужен ли сейчас ремень. Он нужен только идущей тренировке: вне её цикл повторов
- * останавливается, чтобы забытый в ящике ремень не занимал радио.
+ * Переподключает ремень только во время тренировки с пульсометром.
  */
 function isSensorNeeded(): boolean {
-  return useSessionStore.getState().activeWorkout !== null;
+  return useSessionStore.getState().activeWorkout?.sensorMode === 'withSensor';
 }
 
 // Знание о контакте (шлёт ли ремень RR, сообщает ли о контакте) своё у каждого ремня.

@@ -1,5 +1,7 @@
+import type { SensorMode, WorkoutMode } from '../types';
 import { formatDuration } from '../utils/format';
 import { getHrZone } from '../utils/heartRateZones';
+import { activityOf } from './activities';
 import { workoutElapsedSec } from './workoutTime';
 
 // Текст уведомления тренировки: время, живой пульс и зона. Уведомление держит процесс живым,
@@ -9,6 +11,8 @@ import { workoutElapsedSec } from './workoutTime';
 /** Что нужно знать о тренировке и связи, чтобы собрать текст. */
 export interface NotificationState {
   workout: {
+    mode: WorkoutMode;
+    sensorMode: SensorMode;
     startedAt: number;
     pausedMs: number;
     pausedAt: number | null;
@@ -29,7 +33,7 @@ export interface NotificationText {
 /** Уведомление до первого обновления и когда тренировки нет. */
 export const IDLE_NOTIFICATION: NotificationText = {
   title: 'Идёт тренировка',
-  body: 'Пульс записывается в фоне',
+  body: 'Вернуться в LiveBeat',
 };
 
 /**
@@ -42,6 +46,10 @@ export function notificationFromState(state: NotificationState, now: number): No
   if (!workout) return IDLE_NOTIFICATION;
 
   const time = formatDuration(workoutElapsedSec(workout, now));
+  if (workout.sensorMode === 'withoutSensor') {
+    const status = workout.pausedAt !== null ? 'Пауза' : 'Тренировка';
+    return { title: `${status} · ${time}`, body: activityOf(workout.mode).sessionTitle };
+  }
   if (workout.pausedAt !== null) {
     return { title: `Пауза · ${time}`, body: 'Тренировка на паузе, пульс не записывается' };
   }

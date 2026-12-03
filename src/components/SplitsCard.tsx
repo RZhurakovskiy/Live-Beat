@@ -40,6 +40,7 @@ export function SplitsCard({ session }: Props) {
   const full = splits.filter((s) => s.distanceMeters === step);
   if (full.length === 0) return null;
   const fastest = Math.min(...full.map((s) => s.paceSecPerKm));
+  const hasSplitPulse = splits.some((split) => split.avgBpm !== null);
 
   return (
     <SectionCard label="СПЛИТЫ">
@@ -47,7 +48,7 @@ export function SplitsCard({ session }: Props) {
         <Text style={[styles.head, styles.km]}>КМ</Text>
         <Text style={[styles.head, styles.cell]}>ВРЕМЯ</Text>
         <Text style={[styles.head, styles.cell]}>{showsSpeed ? 'КМ/Ч' : 'ТЕМП'}</Text>
-        <Text style={[styles.head, styles.cell]}>ПУЛЬС</Text>
+        {hasSplitPulse && <Text style={[styles.head, styles.cell]}>ПУЛЬС</Text>}
       </View>
       {splits.map((s) => {
         const isFull = s.distanceMeters === step;
@@ -62,7 +63,7 @@ export function SplitsCard({ session }: Props) {
             <Text style={[styles.value, styles.cell, isFastest && styles.fastest]}>
               {showsSpeed ? formatSpeed(s.paceSecPerKm) : formatPace(s.paceSecPerKm)}
             </Text>
-            <Text style={[styles.value, styles.cell]}>{s.avgBpm ?? '—'}</Text>
+            {hasSplitPulse && <Text style={[styles.value, styles.cell]}>{s.avgBpm ?? '—'}</Text>}
           </View>
         );
       })}

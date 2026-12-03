@@ -69,6 +69,8 @@ export function SessionDetailsScreen({ route, navigation }: Props) {
       ? activeFromTotal(session.caloriesKcal, profile.weightKg, session.durationSec)
       : undefined;
   const hasGps = activity.hasGps;
+  const hasHr = session.avgHr > 0;
+  const hasCalories = session.caloriesKcal !== undefined;
   const hasRoute = hasGps && (session.route?.length ?? 0) > 0;
 
   const handleShareGpx = async () => {
@@ -150,56 +152,62 @@ export function SessionDetailsScreen({ route, navigation }: Props) {
 
         <View style={styles.row}>
           <StatTile icon="time-outline" value={formatDuration(session.durationSec)} label="время" />
-          <StatTile
-            icon="flame-outline"
-            value={session.caloriesKcal !== undefined ? formatKcal(session.caloriesKcal) : '—'}
-            label="ккал"
-          />
+          {(hasHr || hasCalories) && (
+            <StatTile
+              icon="flame-outline"
+              value={session.caloriesKcal !== undefined ? formatKcal(session.caloriesKcal) : '—'}
+              label="ккал"
+            />
+          )}
         </View>
 
         {hasGps && (
           <View style={styles.row}>
             <StatTile icon="navigate-outline" value={formatDistanceKm(session.distanceMeters)} label="км" />
             {activity.speed === 'speed' ? (
-              <StatTile icon="speedometer-outline" value={formatSpeed(session.avgPaceSecPerKm)} label="ср. км/ч" />
+              <StatTile icon="speedometer-outline" value={formatSpeed(session.avgPaceSecPerKm, session.distanceMeters)} label="ср. км/ч" />
             ) : (
-              <StatTile icon="speedometer-outline" value={formatPace(session.avgPaceSecPerKm)} label="темп /км" />
+              <StatTile icon="speedometer-outline" value={formatPace(session.avgPaceSecPerKm, session.distanceMeters)} label="темп /км" />
             )}
           </View>
         )}
 
-        <View style={styles.row}>
-          <StatTile icon="heart-outline" value={String(session.avgHr)} label="средний" />
-          <StatTile icon="trending-up-outline" value={String(session.maxHr)} label="макс" />
-          <StatTile icon="trending-down-outline" value={String(session.minHr)} label="мин" />
-        </View>
+        {hasHr && (
+          <>
+            <View style={styles.row}>
+              <StatTile icon="heart-outline" value={String(session.avgHr)} label="средний" />
+              <StatTile icon="trending-up-outline" value={String(session.maxHr)} label="макс" />
+              <StatTile icon="trending-down-outline" value={String(session.minHr)} label="мин" />
+            </View>
 
-        <HeartRateChart
-          samples={session.hrSamples}
-          title={session.interval ? `Пульс · работа подсвечена (${describeConfig(session.interval)})` : 'Сохранённый пульс'}
-          bands={
-            session.interval
-              ? workBands(session.interval, session.startedAt, session.pauses ?? [], session.endedAt)
-              : undefined
-          }
-        />
+            <HeartRateChart
+              samples={session.hrSamples}
+              title={session.interval ? `Пульс · работа подсвечена (${describeConfig(session.interval)})` : 'Сохранённый пульс'}
+              bands={
+                session.interval
+                  ? workBands(session.interval, session.startedAt, session.pauses ?? [], session.endedAt)
+                  : undefined
+              }
+            />
 
-        {/* Те же зоны, что на итогах: итоги показываются один раз до «Сохранить», и без
-            этой карточки после сохранения разбивку было не посмотреть. */}
-        <SessionZonesCard samples={session.hrSamples} />
+            <SessionZonesCard samples={session.hrSamples} />
+          </>
+        )}
 
         {activeKcal !== undefined && (
           <Text style={styles.caloriesNote}>Из них активных ≈{activeKcal} ккал, остальное расход покоя.</Text>
         )}
-        {activity.caloriesNote && <Text style={styles.caloriesNote}>{activity.caloriesNote}</Text>}
+        {hasCalories && (hasGps || hasHr) && activity.caloriesNote && (
+          <Text style={styles.caloriesNote}>{activity.caloriesNote}</Text>
+        )}
 
-        {activity.showsCalmDown && <CalmDownCard samples={session.hrSamples} />}
+        {hasHr && activity.showsCalmDown && <CalmDownCard samples={session.hrSamples} />}
 
         {hasGps && <RouteMap route={session.route ?? []} title="Сохранённый маршрут" height={200} />}
 
         {hasGps && <SplitsCard session={session} />}
 
-        {session.recovery && <RecoveryCard state={{ state: 'done', recovery: session.recovery }} />}
+        {hasHr && session.recovery && <RecoveryCard state={{ state: 'done', recovery: session.recovery }} />}
       </ScrollView>
 
       {/* Карточка для снимка: за левым краем экрана, чтобы её не видно, но она разложена и

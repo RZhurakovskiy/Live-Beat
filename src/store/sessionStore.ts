@@ -28,6 +28,7 @@ export interface TargetZoneRange {
 /** Идущая тренировка. Живёт в памяти, в базу попадает черновиком (см. workoutDraft.ts). */
 export interface ActiveWorkout {
   mode: WorkoutMode;
+  sensorMode: SensorMode;
   startedAt: number;
   hrSamples: HrSample[];
   route: RoutePoint[];
@@ -132,28 +133,35 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     if (device) set({ lastKnownDevice: device });
   },
 
-  startWorkout: (mode, targetZoneRange, interval = null) =>
+  startWorkout: (mode, targetZoneRange, interval = null) => {
+    const { sensorMode } = get();
     set({
       recoveryProbe: null,
       activeWorkout: {
         mode,
+        sensorMode,
         startedAt: Date.now(),
         hrSamples: [],
         route: [],
         currentBpm: null,
-        targetZoneRange,
+        targetZoneRange: sensorMode === 'withSensor' ? targetZoneRange : null,
         pausedMs: 0,
         pausedAt: null,
         pauses: [],
         interval,
         restTimer: null,
       },
-    }),
+    });
+  },
 
   // Замер восстановления после выгрузки не продолжается: показаний за время, пока
   // приложения не было, нет.
   restoreWorkout: (workout) =>
-    set({ activeWorkout: { ...workout, currentBpm: null, restTimer: null }, recoveryProbe: null }),
+    set({
+      sensorMode: workout.sensorMode,
+      activeWorkout: { ...workout, currentBpm: null, restTimer: null },
+      recoveryProbe: null,
+    }),
 
   startRest: (durationSec, activeMs) => {
     const workout = get().activeWorkout;
@@ -175,7 +183,9 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     const now = Date.now();
     set({
       activeWorkout: { ...workout, pausedAt: now, currentBpm: null },
-      recoveryProbe: { startedAt: now, fromBpm: bpmBefore(workout.hrSamples, now), samples: [] },
+      recoveryProbe: workout.sensorMode === 'withSensor'
+        ? { startedAt: now, fromBpm: bpmBefore(workout.hrSamples, now), samples: [] }
+        : null,
     });
   },
 
@@ -203,7 +213,7 @@ export const useSessionStore = create<SessionState>((set, get) => ({
       set({ recoveryProbe: { ...probe, samples: [...probe.samples, { t: now, bpm }] } });
     }
     const workout = get().activeWorkout;
-    if (!workout || workout.pausedAt !== null) return;
+    if (!workout || workout.sensorMode === 'withoutSensor' || workout.pausedAt !== null) return;
     set({
       activeWorkout: {
         ...workout,

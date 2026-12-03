@@ -75,6 +75,7 @@ export interface WorkoutSession {
   startedAt: number;
   endedAt: number;
   durationSec: number;
+  /** Ноль означает, что во время тренировки не было измерений пульса. */
   avgHr: number;
   maxHr: number;
   minHr: number;

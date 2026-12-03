@@ -24,6 +24,7 @@ let finalized = false;
 function toDraft(workout: ActiveWorkout): WorkoutDraft {
   return {
     mode: workout.mode,
+    sensorMode: workout.sensorMode,
     startedAt: workout.startedAt,
     hrSamples: workout.hrSamples,
     route: workout.route,

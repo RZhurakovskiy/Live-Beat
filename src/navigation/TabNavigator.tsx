@@ -3,6 +3,7 @@ import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { HistoryScreen } from '../screens/HistoryScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { SetupScreen } from '../screens/SetupScreen';
+import { useSessionStore } from '../store/sessionStore';
 import { colors, fonts } from '../theme';
 import { TabParamList } from './types';
 
@@ -16,6 +17,7 @@ const ICONS: Record<keyof TabParamList, keyof typeof Ionicons.glyphMap> = {
 
 /** Нижние вкладки: «Тренировка», «История», «Настройки». */
 export function TabNavigator() {
+  const withoutSensor = useSessionStore((state) => state.sensorMode === 'withoutSensor');
   return (
     <Tab.Navigator
       screenOptions={({ route }) => ({
@@ -36,7 +38,13 @@ export function TabNavigator() {
           fontSize: 11,
           fontWeight: '600',
         },
-        tabBarIcon: ({ color, size }) => <Ionicons name={ICONS[route.name]} size={size - 2} color={color} />,
+        tabBarIcon: ({ color, size }) => (
+          <Ionicons
+            name={route.name === 'Workout' && withoutSensor ? 'stopwatch-outline' : ICONS[route.name]}
+            size={size - 2}
+            color={color}
+          />
+        ),
       })}
     >
       <Tab.Screen name="Workout" component={HomeScreen} options={{ title: 'Тренировка' }} />

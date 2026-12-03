@@ -113,6 +113,7 @@ export function ActiveWorkoutScreen({ navigation }: Props) {
   }, []);
 
   const durationSec = workout ? workoutElapsedSec(workout, now) : 0;
+  const elapsed = formatDuration(durationSec);
   // Часы таймеров: активное время без пауз, как у timerCoach, чтобы экран и сигналы не
   // расходились.
   const activeMs = workout ? workoutElapsedMs(workout, now) : 0;
@@ -186,8 +187,9 @@ export function ActiveWorkoutScreen({ navigation }: Props) {
 
   if (!workout) return null;
 
-  const linkDown = connectionStatus !== 'connected';
-  const noContact = !linkDown && sensorContact === 'lost';
+  const withSensor = workout.sensorMode === 'withSensor';
+  const linkDown = withSensor && connectionStatus !== 'connected';
+  const noContact = withSensor && !linkDown && sensorContact === 'lost';
   // На улице, а в треке ещё ни одной точки: спутники пока не найдены.
   const gpsWaiting = hasGps && workout.route.length === 0;
   const banner: BannerKey | null = paused
@@ -213,7 +215,7 @@ export function ActiveWorkoutScreen({ navigation }: Props) {
       // поэтому его надо записать до того, как тренировка очистится из стора.
       await markDraftFinished(endedAt);
       endWorkout();
-      endWorkoutService();
+      await endWorkoutService();
       navigation.replace('WorkoutSummary', { session });
     } finally {
       setFinishing(false);
@@ -233,51 +235,68 @@ export function ActiveWorkoutScreen({ navigation }: Props) {
       <View style={styles.body}>
         <ScreenHeader badge={gpsBadge?.label} badgeTone={gpsBadge?.tone} badgeDot={!!gpsBadge} />
 
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-          {/* Нет контакта: показывать нечего вообще. Потеряна связь: последнее
-              записанное число, приглушённое, чтобы оно не читалось как живое. */}
-          <View style={styles.bpmBlock}>
-            {noContact ? (
-              <View style={styles.bpmPlaceholder} />
-            ) : (
-              <Text style={[styles.bpmValue, linkDown && styles.bpmStale]}>
-                {liveBpm ?? lastRecordedBpm ?? '--'}
-              </Text>
-            )}
-            <Text style={styles.bpmUnit}>BPM</Text>
-
-            {noContact ? (
-              <View style={[styles.zonePill, styles.zonePillMuted]}>
-                <Text style={styles.zoneTextMuted}>Вне зон интенсивности</Text>
-              </View>
-            ) : zoneResult ? (
-              <View
-                style={[
-                  styles.zonePill,
-                  { backgroundColor: `${zoneColor}26` },
-                  linkDown && styles.zonePillMuted,
-                ]}
-              >
-                <View style={[styles.zoneDot, { backgroundColor: linkDown ? colors.textMuted : zoneColor }]} />
-                <Text style={[styles.zoneText, { color: linkDown ? colors.textMuted : zoneColor }]}>
-                  {zoneResult.zone ? `Зона ${zoneResult.zone.index} · ${zoneResult.zone.label}` : 'Вне зон интенсивности'}
+        <ScrollView
+          contentContainerStyle={[styles.content, !withSensor && !hasGps && styles.indoorContent]}
+          showsVerticalScrollIndicator={false}
+        >
+          {withSensor ? (
+            <View style={styles.bpmBlock}>
+              {noContact ? (
+                <View style={styles.bpmPlaceholder} />
+              ) : (
+                <Text style={[styles.bpmValue, linkDown && styles.bpmStale]}>
+                  {liveBpm ?? lastRecordedBpm ?? '--'}
                 </Text>
-              </View>
-            ) : null}
+              )}
+              <Text style={styles.bpmUnit}>BPM</Text>
 
-            {connectedDevice && !linkDown && (
-              <View style={styles.deviceRow}>
-                <Ionicons name="bluetooth" size={13} color={colors.textMuted} />
-                <Text style={styles.deviceText}>{connectedDevice.name} подключён</Text>
-              </View>
-            )}
+              {noContact ? (
+                <View style={[styles.zonePill, styles.zonePillMuted]}>
+                  <Text style={styles.zoneTextMuted}>Вне зон интенсивности</Text>
+                </View>
+              ) : zoneResult ? (
+                <View
+                  style={[
+                    styles.zonePill,
+                    { backgroundColor: `${zoneColor}26` },
+                    linkDown && styles.zonePillMuted,
+                  ]}
+                >
+                  <View style={[styles.zoneDot, { backgroundColor: linkDown ? colors.textMuted : zoneColor }]} />
+                  <Text style={[styles.zoneText, { color: linkDown ? colors.textMuted : zoneColor }]}>
+                    {zoneResult.zone ? `Зона ${zoneResult.zone.index} · ${zoneResult.zone.label}` : 'Вне зон интенсивности'}
+                  </Text>
+                </View>
+              ) : null}
 
-            {targetDirection && !noContact && (
-              <Text style={styles.targetWarning}>
-                {targetDirection === 'above' ? '↓ Пульс выше цели, сбавь темп' : '↑ Пульс ниже цели, добавь темп'}
+              {connectedDevice && !linkDown && (
+                <View style={styles.deviceRow}>
+                  <Ionicons name="bluetooth" size={13} color={colors.textMuted} />
+                  <Text style={styles.deviceText}>{connectedDevice.name} подключён</Text>
+                </View>
+              )}
+
+              {targetDirection && !noContact && (
+                <Text style={styles.targetWarning}>
+                  {targetDirection === 'above' ? '↓ Пульс выше цели, сбавь темп' : '↑ Пульс ниже цели, добавь темп'}
+                </Text>
+              )}
+            </View>
+          ) : (
+            <View style={styles.elapsedBlock}>
+              {!hasGps && <Text style={styles.elapsedActivity}>{activity.sessionTitle}</Text>}
+              <Text
+                style={[styles.elapsedValue, !hasGps && styles.indoorElapsed]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.45}
+                accessibilityLabel={`Время тренировки ${elapsed}`}
+              >
+                {elapsed}
               </Text>
-            )}
-          </View>
+              <Text style={styles.elapsedLabel} accessible={false}>Время тренировки</Text>
+            </View>
+          )}
 
           {zoneResult && <ZoneLegend activeIndex={zoneResult.zone?.index ?? null} />}
 
@@ -289,6 +308,17 @@ export function ActiveWorkoutScreen({ navigation }: Props) {
               onStart={(sec) => startRest(sec, activeMs)}
               onStop={stopRest}
             />
+          )}
+
+          {!withSensor && hasGps && (
+            <View style={styles.tiles}>
+              <StatTile icon="navigate-outline" value={formatDistanceKm(distanceMeters)} label="дистанция, км" />
+              {showsSpeed ? (
+                <StatTile icon="speedometer-outline" value={formatSpeed(pace, distanceMeters)} label="км/ч" />
+              ) : (
+                <StatTile icon="speedometer-outline" value={formatPace(pace, distanceMeters)} label="темп /км" />
+              )}
+            </View>
           )}
 
           {hasGps ? (
@@ -309,29 +339,31 @@ export function ActiveWorkoutScreen({ navigation }: Props) {
                 live
               />
             )
-          ) : (
+          ) : withSensor ? (
             <HeartRateChart samples={workout.hrSamples} color={zoneColor} title="Пульс за тренировку" />
-          )}
+          ) : null}
 
-          <View style={styles.tiles}>
-            <StatTile icon="time-outline" value={formatDuration(durationSec)} label="время" />
-            {hasGps ? (
-              <StatTile icon="navigate-outline" value={formatDistanceKm(distanceMeters)} label="дистанция, км" />
-            ) : (
-              <StatTile icon="flame-outline" value={calories !== undefined ? formatKcal(calories) : '—'} label="калории" />
-            )}
-          </View>
+          {withSensor && (
+            <View style={styles.tiles}>
+              <StatTile icon="time-outline" value={elapsed} label="время" />
+              {hasGps ? (
+                <StatTile icon="navigate-outline" value={formatDistanceKm(distanceMeters)} label="дистанция, км" />
+              ) : (
+                <StatTile icon="flame-outline" value={calories !== undefined ? formatKcal(calories) : '—'} label="калории" />
+              )}
+            </View>
+          )}
 
           {/* Без контакта с кожей производные числа были бы устаревшими, поэтому
               макеты их убирают, а не показывают застывшее значение. */}
-          {!noContact && (
+          {withSensor && !noContact && (
             <View style={styles.tiles}>
               <StatTile icon="heart-outline" value={avgBpm != null ? String(avgBpm) : '—'} label="ср. пульс" />
               {hasGps ? (
                 showsSpeed ? (
-                  <StatTile icon="speedometer-outline" value={formatSpeed(pace)} label="км/ч" />
+                  <StatTile icon="speedometer-outline" value={formatSpeed(pace, distanceMeters)} label="км/ч" />
                 ) : (
-                  <StatTile icon="speedometer-outline" value={formatPace(pace)} label="темп /км" />
+                  <StatTile icon="speedometer-outline" value={formatPace(pace, distanceMeters)} label="темп /км" />
                 )
               ) : (
                 <StatTile
@@ -345,10 +377,10 @@ export function ActiveWorkoutScreen({ navigation }: Props) {
 
           {/* Виды с GPS показывают дистанцию вместо калорий в первой строке, поэтому калории
               отдельной строкой: по скорости они от пульса не зависят и остаются и без контакта. */}
-          {hasGps && (
+          {hasGps && (withSensor || calories !== undefined) && (
             <View style={styles.tiles}>
               <StatTile icon="flame-outline" value={calories !== undefined ? formatKcal(calories) : '—'} label="калории" />
-              {!noContact && (
+              {withSensor && !noContact && (
                 <StatTile
                   icon="pulse-outline"
                   value={zoneResult?.zone ? `Зона ${zoneResult.zone.index}` : '—'}
@@ -364,7 +396,8 @@ export function ActiveWorkoutScreen({ navigation }: Props) {
 
       {paused && (
         <PauseOverlay
-          elapsed={formatDuration(durationSec)}
+          elapsed={elapsed}
+          description={withSensor ? undefined : 'Время на паузе не входит в тренировку.'}
           onResume={resumeWorkout}
           onFinish={handleFinish}
           finishing={finishing}
@@ -390,9 +423,38 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.lg,
   },
+  indoorContent: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    gap: spacing.xl,
+  },
+  elapsedBlock: {
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
+  elapsedActivity: {
+    ...typography.heading,
+    color: colors.textPrimary,
+    textAlign: 'center',
+  },
   bpmBlock: {
     alignItems: 'center',
     gap: spacing.sm,
+  },
+  elapsedValue: {
+    ...typography.hero,
+    color: colors.textPrimary,
+    fontVariant: ['tabular-nums'],
+    alignSelf: 'stretch',
+    textAlign: 'center',
+  },
+  indoorElapsed: {
+    fontSize: 88,
+  },
+  elapsedLabel: {
+    ...typography.body,
+    color: colors.textSecondary,
+    textAlign: 'center',
   },
   bpmValue: {
     ...typography.hero,

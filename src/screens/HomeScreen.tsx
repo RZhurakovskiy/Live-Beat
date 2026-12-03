@@ -104,10 +104,10 @@ export function HomeScreen({ navigation }: Props) {
     }
   }, [hasActiveWorkout, withoutSensor, connectionStatus, lastKnownDevice]);
 
-  /** Возвращает на экран восстановленной тренировки. */
+  /** Открывает экран записи для новой или восстановленной тренировки. */
   useEffect(() => {
     if (!hasActiveWorkout) return;
-    beginWorkoutService();
+    void beginWorkoutService();
     navigation.navigate('ActiveWorkout');
   }, [hasActiveWorkout, navigation]);
 
@@ -123,6 +123,7 @@ export function HomeScreen({ navigation }: Props) {
   const handleSensorTap = () => navigation.navigate('ScanDevice', { source: 'workout' });
 
   const handleStart = async () => {
+    if (useSessionStore.getState().activeWorkout) return;
     if (activity.timer === 'interval' && !isValidConfig(intervalConfig)) {
       Alert.alert('Проверьте интервалы', 'Работа от 5 секунд, раундов от 1 до 100.');
       return;
@@ -159,9 +160,7 @@ export function HomeScreen({ navigation }: Props) {
         }
         await startOutdoorTracking();
       }
-      await beginWorkoutService();
       startWorkout(mode, targetZoneRange, activity.timer === 'interval' ? intervalConfig : null);
-      navigation.navigate('ActiveWorkout');
     } finally {
       setStarting(false);
     }
@@ -180,7 +179,7 @@ export function HomeScreen({ navigation }: Props) {
   return (
     <SafeAreaView style={styles.safe}>
       <ScreenHeader
-        badge={withoutSensor ? 'БЕЗ ПУЛЬСОМЕТРА' : isConnected ? 'ГОТОВ К СТАРТУ' : 'НЕТ ДАТЧИКА'}
+        badge={withoutSensor ? undefined : isConnected ? 'ГОТОВ К СТАРТУ' : 'НЕТ ДАТЧИКА'}
         badgeTone={withoutSensor || isConnected ? 'neutral' : 'warning'}
       />
 
@@ -195,6 +194,7 @@ export function HomeScreen({ navigation }: Props) {
         <ActivityGrid selected={mode} onSelect={setMode} />
         <ModeCard
           activity={activity}
+          description={withoutSensor ? activity.descriptionWithoutSensor : undefined}
           footer={activity.hasGps ? OUTDOOR_FOOTER[locationState].text : 'Без GPS'}
           footerTone={activity.hasGps ? OUTDOOR_FOOTER[locationState].tone : 'muted'}
         />
@@ -205,7 +205,7 @@ export function HomeScreen({ navigation }: Props) {
       <BottomCta
         label="Начать тренировку"
         onPress={handleStart}
-        disabled={withoutSensor || !isConnected}
+        disabled={!withoutSensor && !isConnected}
         loading={starting}
       />
       {!withoutSensor && (

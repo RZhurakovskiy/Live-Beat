@@ -43,6 +43,8 @@ export function WorkoutSummaryScreen({ route, navigation }: Props) {
       ? activeFromTotal(session.caloriesKcal, profile.weightKg, session.durationSec)
       : undefined;
   const hasGps = activity.hasGps;
+  const hasHr = session.avgHr > 0;
+  const hasCalories = session.caloriesKcal !== undefined;
   const setPendingSession = useSessionStore((s) => s.setPendingSession);
   const probe = useSessionStore((s) => s.recoveryProbe);
   const clearRecoveryProbe = useSessionStore((s) => s.clearRecoveryProbe);
@@ -53,7 +55,7 @@ export function WorkoutSummaryScreen({ route, navigation }: Props) {
 
   // Замера нет, если приложение перезапустилось на этом экране: показаний за минуту
   // после остановки уже не вернуть, и карточка не показывается вовсе.
-  const recovery = probe ? recoveryState(probe, now) : null;
+  const recovery = hasHr && probe ? recoveryState(probe, now) : null;
   const measuring = recovery?.state === 'measuring';
 
   useEffect(() => {
@@ -114,7 +116,7 @@ export function WorkoutSummaryScreen({ route, navigation }: Props) {
         <View style={styles.tiles}>
           {hasGps ? (
             <StatTile icon="navigate-outline" value={formatDistanceKm(session.distanceMeters)} label="дистанция, км" />
-          ) : (
+          ) : (hasHr || hasCalories) && (
             <StatTile
               icon="flame-outline"
               value={session.caloriesKcal !== undefined ? formatKcal(session.caloriesKcal) : '—'}
@@ -124,23 +126,27 @@ export function WorkoutSummaryScreen({ route, navigation }: Props) {
           <StatTile icon="time-outline" value={formatDuration(session.durationSec)} label="время" />
         </View>
 
-        <View style={styles.tiles}>
-          <StatTile icon="heart-outline" value={String(session.avgHr)} label="ср. пульс" />
-          {hasGps ? (
-            <StatTile
-              icon="flame-outline"
-              value={session.caloriesKcal !== undefined ? formatKcal(session.caloriesKcal) : '—'}
-              label="калории"
-            />
-          ) : (
-            <StatTile icon="trending-up-outline" value={String(session.maxHr)} label="макс. пульс" />
-          )}
-        </View>
+        {hasHr && (
+          <View style={styles.tiles}>
+            <StatTile icon="heart-outline" value={String(session.avgHr)} label="ср. пульс" />
+            {hasGps ? (
+              <StatTile
+                icon="flame-outline"
+                value={session.caloriesKcal !== undefined ? formatKcal(session.caloriesKcal) : '—'}
+                label="калории"
+              />
+            ) : (
+              <StatTile icon="trending-up-outline" value={String(session.maxHr)} label="макс. пульс" />
+            )}
+          </View>
+        )}
 
         {activeKcal !== undefined && (
           <Text style={styles.caloriesNote}>Из них активных ≈{activeKcal} ккал, остальное расход покоя.</Text>
         )}
-        {activity.caloriesNote && <Text style={styles.caloriesNote}>{activity.caloriesNote}</Text>}
+        {hasCalories && (hasGps || hasHr) && activity.caloriesNote && (
+          <Text style={styles.caloriesNote}>{activity.caloriesNote}</Text>
+        )}
 
         {hasGps && session.route && session.route.length > 1 && (
           <RouteMap route={session.route} title={activity.sessionTitle} height={170} />
@@ -159,11 +165,14 @@ export function WorkoutSummaryScreen({ route, navigation }: Props) {
         {hasGps && (
           <View style={styles.tiles}>
             {activity.speed === 'speed' ? (
-              <StatTile icon="speedometer-outline" value={formatSpeed(session.avgPaceSecPerKm)} label="ср. км/ч" />
+              <StatTile icon="speedometer-outline" value={formatSpeed(session.avgPaceSecPerKm, session.distanceMeters)} label="ср. км/ч" />
             ) : (
-              <StatTile icon="speedometer-outline" value={formatPace(session.avgPaceSecPerKm)} label="темп /км" />
+              <StatTile icon="speedometer-outline" value={formatPace(session.avgPaceSecPerKm, session.distanceMeters)} label="темп /км" />
             )}
-            <StatTile icon="trending-up-outline" value={String(session.maxHr)} label="макс. пульс" />
+            {hasHr && <StatTile icon="trending-up-outline" value={String(session.maxHr)} label="макс. пульс" />}
+            {!hasHr && session.caloriesKcal !== undefined && (
+              <StatTile icon="flame-outline" value={formatKcal(session.caloriesKcal)} label="калории" />
+            )}
           </View>
         )}
 
@@ -171,11 +180,11 @@ export function WorkoutSummaryScreen({ route, navigation }: Props) {
 
         {hasGps && <SplitsCard session={session} />}
 
-        {activity.showsCalmDown && <CalmDownCard samples={session.hrSamples} />}
+        {hasHr && activity.showsCalmDown && <CalmDownCard samples={session.hrSamples} />}
 
         {/* У интервальной тренировки график пульса с подсвеченной работой: видно, как
             пульс поднимается на отрезках и падает на отдыхе. */}
-        {session.interval && (
+        {hasHr && session.interval && (
           <HeartRateChart
             samples={session.hrSamples}
             title={`Пульс · работа подсвечена (${describeConfig(session.interval)})`}
@@ -183,7 +192,7 @@ export function WorkoutSummaryScreen({ route, navigation }: Props) {
           />
         )}
 
-        <SessionZonesCard samples={session.hrSamples} />
+        {hasHr && <SessionZonesCard samples={session.hrSamples} />}
       </ScrollView>
 
       <BottomCta

@@ -46,38 +46,11 @@ export async function checkNotificationPermission(): Promise<boolean> {
   }
 }
 
-const WORKOUT_TITLE = 'Идёт тренировка';
-const WORKOUT_BODY = 'Пульс записывается в фоне';
-
 /**
- * Показывает уведомление тренировки и поднимает с ним foreground-сервис. Он держит
- * процесс приложения (а с ним и подписку на пульс) живым всю тренировку: без него
- * Android спокойно выгружает приложение в фоне.
+ * Показывает или обновляет уведомление тренировки. Режим с ремнём запускает
+ * сервис подключённого устройства, а запись GPS обслуживает модуль геолокации.
  */
-export async function startWorkoutForegroundService(): Promise<void> {
-  await ensureChannel();
-  await notifee.displayNotification({
-    id: NOTIFICATION_ID,
-    title: WORKOUT_TITLE,
-    body: WORKOUT_BODY,
-    android: {
-      channelId: CHANNEL_ID,
-      asForegroundService: true,
-      ongoing: true,
-      onlyAlertOnce: true,
-      color: '#FF3B5C',
-      pressAction: { id: 'default' },
-    },
-  });
-}
-
-/**
- * Меняет текст уведомления тренировки на месте. Тот же id и те же настройки, что у
- * `startWorkoutForegroundService`: Notifee обновляет существующее уведомление, а не
- * показывает второе, и `onlyAlertOnce` не даёт ему звучать и вибрировать при каждом
- * обновлении.
- */
-export async function updateWorkoutNotification(title: string, body: string): Promise<void> {
+export async function updateWorkoutNotification(title: string, body: string, keepSensorConnected: boolean): Promise<void> {
   await ensureChannel();
   await notifee.displayNotification({
     id: NOTIFICATION_ID,
@@ -85,7 +58,7 @@ export async function updateWorkoutNotification(title: string, body: string): Pr
     body,
     android: {
       channelId: CHANNEL_ID,
-      asForegroundService: true,
+      asForegroundService: keepSensorConnected,
       ongoing: true,
       onlyAlertOnce: true,
       color: '#FF3B5C',
@@ -96,6 +69,9 @@ export async function updateWorkoutNotification(title: string, body: string): Pr
 
 /** Останавливает foreground-сервис и убирает уведомление. */
 export async function stopWorkoutForegroundService(): Promise<void> {
-  await notifee.stopForegroundService();
-  await notifee.cancelNotification(NOTIFICATION_ID);
+  try {
+    await notifee.stopForegroundService();
+  } finally {
+    await notifee.cancelNotification(NOTIFICATION_ID);
+  }
 }

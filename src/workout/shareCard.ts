@@ -48,6 +48,11 @@ export function buildShareCard(session: WorkoutSession, maxHr: number | null): S
   const hasRoute = activity.hasGps && (session.route?.length ?? 0) >= 2;
   const hasDistance = activity.hasGps && (session.distanceMeters ?? 0) > 0;
   const time = formatDuration(session.durationSec);
+  const hasHr = session.avgHr > 0;
+  const avgHr: ShareStat = { label: 'ср. пульс', value: String(session.avgHr) };
+  const kcal: ShareStat | null = session.caloriesKcal !== undefined
+    ? { label: 'ккал', value: formatKcal(session.caloriesKcal) }
+    : null;
 
   let stats: ShareStat[];
   if (hasDistance) {
@@ -55,19 +60,21 @@ export function buildShareCard(session: WorkoutSession, maxHr: number | null): S
       { label: 'дистанция, км', value: formatDistanceKm(session.distanceMeters) },
       { label: 'время', value: time },
       activity.speed === 'speed'
-        ? { label: 'ср. км/ч', value: formatSpeed(session.avgPaceSecPerKm) }
-        : { label: 'темп /км', value: formatPace(session.avgPaceSecPerKm) },
-      { label: 'ср. пульс', value: String(session.avgHr) },
+        ? { label: 'ср. км/ч', value: formatSpeed(session.avgPaceSecPerKm, session.distanceMeters) }
+        : { label: 'темп /км', value: formatPace(session.avgPaceSecPerKm, session.distanceMeters) },
     ];
-  } else {
+    if (hasHr) stats.push(avgHr);
+    else if (kcal) stats.push(kcal);
+  } else if (hasHr) {
     stats = [
       { label: 'время', value: time },
-      { label: 'ср. пульс', value: String(session.avgHr) },
+      avgHr,
       { label: 'макс. пульс', value: String(session.maxHr) },
-      session.caloriesKcal !== undefined
-        ? { label: 'ккал', value: formatKcal(session.caloriesKcal) }
-        : { label: 'мин. пульс', value: String(session.minHr) },
+      kcal ?? { label: 'мин. пульс', value: String(session.minHr) },
     ];
+  } else {
+    stats = [{ label: 'время', value: time }];
+    if (kcal) stats.push(kcal);
   }
 
   const shares = zoneBreakdown(session.hrSamples, maxHr);

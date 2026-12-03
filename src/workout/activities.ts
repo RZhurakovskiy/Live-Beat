@@ -21,6 +21,8 @@ export interface Activity {
   sessionTitle: string;
   /** Пояснение на карточке выбора. */
   description: string;
+  /** Пояснение для режима без пульсометра, если меняется набор показателей. */
+  descriptionWithoutSensor?: string;
   /** Имя иконки Ionicons. Строкой, чтобы модуль не тянул React Native. */
   icon: string;
   /** Пишется ли GPS-маршрут: дистанция, карта, экспорт GPX, сплиты. */
@@ -72,6 +74,7 @@ export const ACTIVITIES: Activity[] = [
     tileTitle: 'Дорожка',
     sessionTitle: 'Беговая дорожка',
     description: 'Бег в помещении. Пульс, время и калории.',
+    descriptionWithoutSensor: 'Бег в помещении с записью времени тренировки.',
     icon: 'walk',
     hasGps: false,
     speed: null,
@@ -132,6 +135,7 @@ export const ACTIVITIES: Activity[] = [
     tileTitle: 'Йога',
     sessionTitle: 'Йога',
     description: 'Спокойная практика. Покажем, как опустился пульс к концу.',
+    descriptionWithoutSensor: 'Спокойная практика с записью времени тренировки.',
     icon: 'leaf',
     hasGps: false,
     speed: null,
@@ -147,6 +151,7 @@ export const ACTIVITIES: Activity[] = [
     tileTitle: 'Прочее',
     sessionTitle: 'Тренировка',
     description: 'Единоборства, игры, растяжка. Пульс, время, калории.',
+    descriptionWithoutSensor: 'Единоборства, игры и растяжка с записью времени тренировки.',
     icon: 'ellipsis-horizontal-circle',
     hasGps: false,
     speed: null,

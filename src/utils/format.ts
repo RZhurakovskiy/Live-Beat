@@ -8,9 +8,12 @@ export function formatDuration(totalSeconds: number): string {
   return `${pad(minutes)}:${pad(seconds)}`;
 }
 
-/** Темп «м:сс» на километр. Без темпа отдаёт длинный прочерк, заглушку карточки. */
-export function formatPace(secPerKm: number | undefined): string {
-  if (!secPerKm || !Number.isFinite(secPerKm)) return '—';
+/** Минимальная дистанция, которая видна при округлении до сотых километра. */
+const MIN_DISPLAY_PACE_DISTANCE_METERS = 5;
+
+/** Темп «м:сс» на километр. Для слишком короткого трека показывает прочерк. */
+export function formatPace(secPerKm: number | undefined, distanceMeters = Infinity): string {
+  if (!secPerKm || !Number.isFinite(secPerKm) || distanceMeters < MIN_DISPLAY_PACE_DISTANCE_METERS) return '—';
   const minutes = Math.floor(secPerKm / 60);
   const seconds = Math.round(secPerKm % 60);
   return `${minutes}:${seconds.toString().padStart(2, '0')}`;
@@ -100,7 +103,7 @@ export function pluralRu(n: number, one: string, few: string, many: string): str
 }
 
 /** Скорость в км/ч с одним знаком из темпа в с/км, «—» без данных. */
-export function formatSpeed(secPerKm: number | undefined): string {
-  if (!secPerKm || !Number.isFinite(secPerKm) || secPerKm <= 0) return '—';
+export function formatSpeed(secPerKm: number | undefined, distanceMeters = Infinity): string {
+  if (!secPerKm || !Number.isFinite(secPerKm) || secPerKm <= 0 || distanceMeters < MIN_DISPLAY_PACE_DISTANCE_METERS) return '—';
   return (3600 / secPerKm).toFixed(1);
 }

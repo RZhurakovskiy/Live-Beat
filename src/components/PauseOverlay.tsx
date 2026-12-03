@@ -5,6 +5,7 @@ import { GradientButton } from './GradientButton';
 
 interface Props {
   elapsed: string;
+  description?: string;
   onResume: () => void;
   onFinish: () => void;
   finishing?: boolean;
@@ -16,7 +17,7 @@ interface Props {
  * Поэтому решение принимается здесь, на паузе, и заодно тренировку нельзя
  * закончить одним случайным нажатием.
  */
-export function PauseOverlay({ elapsed, onResume, onFinish, finishing }: Props) {
+export function PauseOverlay({ elapsed, description = 'Пульс и маршрут сейчас не записываются.', onResume, onFinish, finishing }: Props) {
   return (
     <View style={styles.overlay}>
       <View style={styles.card}>
@@ -25,7 +26,7 @@ export function PauseOverlay({ elapsed, onResume, onFinish, finishing }: Props) 
         </View>
         <Text style={styles.title}>Пауза</Text>
         <Text style={styles.elapsed}>{elapsed}</Text>
-        <Text style={styles.hint}>Пульс и маршрут сейчас не записываются.</Text>
+        <Text style={styles.hint}>{description}</Text>
 
         <View style={styles.actions}>
           <GradientButton label="Продолжить" onPress={onResume} />

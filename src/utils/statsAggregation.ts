@@ -11,14 +11,14 @@ export interface PeriodStats {
   totalDistanceMeters: number;
   /** Километры на велосипеде, отдельно: в одной сумме они заглушили бы беговые. */
   rideDistanceMeters: number;
-  totalCalories: number;
+  totalCalories: number | null;
   avgHr: number;
   zoneSeconds: number[]; // индекс 0: вне зон, индексы 1..5: зоны
 }
 
 /**
  * Складывает тренировки за период: время, дистанция, калории, средний пульс
- * (взвешенный по длительности, чтобы короткая тренировка не весила как длинная) и
+ * (взвешенный по длительности тренировок с измеренным пульсом) и
  * время в зонах. Без профиля зоны не считаются: не от чего взять максимальный пульс.
  */
 export function aggregateSessions(sessions: WorkoutSession[], profile: UserProfile | null): PeriodStats {
@@ -26,8 +26,9 @@ export function aggregateSessions(sessions: WorkoutSession[], profile: UserProfi
   let totalDurationSec = 0;
   let totalDistanceMeters = 0;
   let rideDistanceMeters = 0;
-  let totalCalories = 0;
+  let totalCalories: number | null = null;
   let hrWeightedSum = 0;
+  let hrDurationSec = 0;
 
   const maxHr = profile ? profileMaxHr(profile) : null;
 
@@ -35,8 +36,11 @@ export function aggregateSessions(sessions: WorkoutSession[], profile: UserProfi
     totalDurationSec += session.durationSec;
     if (isRunDistance(session.mode)) totalDistanceMeters += session.distanceMeters ?? 0;
     else if (session.mode === 'cycling') rideDistanceMeters += session.distanceMeters ?? 0;
-    totalCalories += session.caloriesKcal ?? 0;
-    hrWeightedSum += session.avgHr * session.durationSec;
+    if (session.caloriesKcal !== undefined) totalCalories = (totalCalories ?? 0) + session.caloriesKcal;
+    if (session.avgHr > 0) {
+      hrWeightedSum += session.avgHr * session.durationSec;
+      hrDurationSec += session.durationSec;
+    }
 
     const sessionZones = zoneSecondsFromSamples(session.hrSamples, maxHr);
     for (let i = 0; i < zoneSeconds.length; i++) zoneSeconds[i] += sessionZones[i];
@@ -47,8 +51,8 @@ export function aggregateSessions(sessions: WorkoutSession[], profile: UserProfi
     totalDurationSec,
     totalDistanceMeters,
     rideDistanceMeters,
-    totalCalories: Math.round(totalCalories),
-    avgHr: totalDurationSec > 0 ? Math.round(hrWeightedSum / totalDurationSec) : 0,
+    totalCalories: totalCalories === null ? null : Math.round(totalCalories),
+    avgHr: hrDurationSec > 0 ? Math.round(hrWeightedSum / hrDurationSec) : 0,
     zoneSeconds,
   };
 }

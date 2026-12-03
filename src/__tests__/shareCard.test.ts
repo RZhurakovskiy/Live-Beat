@@ -63,6 +63,13 @@ describe('buildShareCard, without GPS', () => {
     expect(card.visual).toBe('pulse');
   });
 
+  it('shows only time when there are no other measured metrics', () => {
+    const card = buildShareCard({ ...gym, avgHr: 0, minHr: 0, maxHr: 0, hrSamples: [], caloriesKcal: undefined }, MAX_HR);
+    expect(card.stats).toEqual([
+      { label: 'время', value: '38:15' },
+    ]);
+  });
+
   it('does not invent calories that were never counted', () => {
     const card = buildShareCard({ ...gym, caloriesKcal: undefined }, MAX_HR);
     expect(card.stats[3]).toEqual({ label: 'мин. пульс', value: '90' });

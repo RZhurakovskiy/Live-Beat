@@ -12,6 +12,7 @@ import { ZoneTimeRow } from '../components/ZoneTimeRow';
 import { listSessionsSince, listSessionSummaries } from '../db/database';
 import { RootStackScreenProps } from '../navigation/types';
 import { useProfileStore } from '../store/profileStore';
+import { useSessionStore } from '../store/sessionStore';
 import { colors, fonts, spacing } from '../theme';
 import { WorkoutSession, WorkoutSessionSummary } from '../types';
 import { formatDistanceKm, formatDuration, formatPace, formatSessionDate, formatSpeed, formatTotalTime } from '../utils/format';
@@ -34,6 +35,7 @@ const WEEKS_SHOWN = 8;
  */
 export function StatsScreen({ navigation }: Props) {
   const profile = useProfileStore((s) => s.profile);
+  const withoutSensor = useSessionStore((s) => s.sensorMode === 'withoutSensor');
   // useState: период выбран чипами, тренировки загружаются из базы, и всё это
   // рисуется на экране.
   const [period, setPeriod] = useState<Period>('7d');
@@ -91,7 +93,11 @@ export function StatsScreen({ navigation }: Props) {
             value={stats.totalDistanceMeters > 0 ? (stats.totalDistanceMeters / 1000).toFixed(1) : '—'}
             label="км (улица)"
           />
-          <StatTile icon="flame-outline" value={formatKcal(stats.totalCalories)} label="ккал" />
+          <StatTile
+            icon="flame-outline"
+            value={stats.totalCalories === null ? '—' : formatKcal(stats.totalCalories)}
+            label="ккал"
+          />
         </View>
         {/* Велосипед отдельной плиткой: в одной сумме с бегом его километры заглушили бы
             беговые. Без поездок за период плитки нет вовсе. */}
@@ -107,26 +113,28 @@ export function StatsScreen({ navigation }: Props) {
 
         {/* Зоны сразу под плитками: они, как и плитки, зависят от фильтра 7 / 30 дней.
             Блоки ниже смотрят на всю историю. Внизу экрана карточку не находили. */}
-        <SectionCard label={`ВРЕМЯ В ЗОНАХ · ${PERIOD_DAYS[period]} ДН.`}>
-          {totalZoneSeconds > 0 ? (
-            zoneShares(stats.zoneSeconds).map((row) => (
-              <ZoneTimeRow
-                key={row.zone.index}
-                index={row.zone.index}
-                label={row.zone.label}
-                color={row.zone.color}
-                seconds={row.seconds}
-                percent={row.percent}
-              />
-            ))
-          ) : (
-            <Text style={styles.empty}>
-              {profile
-                ? 'За этот период нет данных пульса.'
-                : 'Заполните профиль - зоны считаются от максимального пульса.'}
-            </Text>
-          )}
-        </SectionCard>
+        {(!withoutSensor || totalZoneSeconds > 0) && (
+          <SectionCard label={`ВРЕМЯ В ЗОНАХ · ${PERIOD_DAYS[period]} ДН.`}>
+            {totalZoneSeconds > 0 ? (
+              zoneShares(stats.zoneSeconds).map((row) => (
+                <ZoneTimeRow
+                  key={row.zone.index}
+                  index={row.zone.index}
+                  label={row.zone.label}
+                  color={row.zone.color}
+                  seconds={row.seconds}
+                  percent={row.percent}
+                />
+              ))
+            ) : (
+              <Text style={styles.empty}>
+                {profile
+                  ? 'За этот период нет данных пульса.'
+                  : 'Заполните профиль - зоны считаются от максимального пульса.'}
+              </Text>
+            )}
+          </SectionCard>
+        )}
 
         <SectionCard label="ДИНАМИКА">
           <WeeklyBars weeks={weeks} metric={hasOutdoor ? 'distance' : 'time'} />
@@ -135,45 +143,47 @@ export function StatsScreen({ navigation }: Props) {
         {/* Единственный честный признак роста формы, который дают эти данные: тот
             же темп при более низком пульсе. Пока сравнивать не с чем, блок говорит
             «пока рано» и никогда не показывает выдуманное число. */}
-        <SectionCard label="ПУЛЬС НА ОДНОМ ТЕМПЕ">
-          {efficiency ? (
-            <>
-              <View style={styles.efficiencyRow}>
-                <View style={styles.efficiencySide}>
-                  <Text style={styles.efficiencyLabel}>Раньше</Text>
-                  <Text style={styles.efficiencyValue}>{efficiency.earlierAvgHr}</Text>
+        {(!withoutSensor || efficiency) && (
+          <SectionCard label="ПУЛЬС НА ОДНОМ ТЕМПЕ">
+            {efficiency ? (
+              <>
+                <View style={styles.efficiencyRow}>
+                  <View style={styles.efficiencySide}>
+                    <Text style={styles.efficiencyLabel}>Раньше</Text>
+                    <Text style={styles.efficiencyValue}>{efficiency.earlierAvgHr}</Text>
+                  </View>
+                  <Ionicons name="arrow-forward" size={20} color={colors.textMuted} />
+                  <View style={styles.efficiencySide}>
+                    <Text style={styles.efficiencyLabel}>Сейчас</Text>
+                    <Text
+                      style={[
+                        styles.efficiencyValue,
+                        efficiency.deltaBpm < 0 ? styles.better : efficiency.deltaBpm > 0 ? styles.worse : null,
+                      ]}
+                    >
+                      {efficiency.recentAvgHr}
+                    </Text>
+                  </View>
                 </View>
-                <Ionicons name="arrow-forward" size={20} color={colors.textMuted} />
-                <View style={styles.efficiencySide}>
-                  <Text style={styles.efficiencyLabel}>Сейчас</Text>
-                  <Text
-                    style={[
-                      styles.efficiencyValue,
-                      efficiency.deltaBpm < 0 ? styles.better : efficiency.deltaBpm > 0 ? styles.worse : null,
-                    ]}
-                  >
-                    {efficiency.recentAvgHr}
-                  </Text>
-                </View>
-              </View>
-              <Text style={styles.efficiencyNote}>
-                {efficiency.deltaBpm < 0
-                  ? `Пульс упал на ${Math.abs(efficiency.deltaBpm)} уд/мин на том же темпе - форма растёт.`
-                  : efficiency.deltaBpm > 0
-                    ? `Пульс вырос на ${efficiency.deltaBpm} уд/мин. Бывает от усталости, жары или недосыпа.`
-                    : 'Пульс на этом темпе держится на месте.'}
+                <Text style={styles.efficiencyNote}>
+                  {efficiency.deltaBpm < 0
+                    ? `Пульс упал на ${Math.abs(efficiency.deltaBpm)} уд/мин на том же темпе - форма растёт.`
+                    : efficiency.deltaBpm > 0
+                      ? `Пульс вырос на ${efficiency.deltaBpm} уд/мин. Бывает от усталости, жары или недосыпа.`
+                      : 'Пульс на этом темпе держится на месте.'}
+                </Text>
+                <Text style={styles.efficiencyHint}>
+                  Темп {formatPace(efficiency.paceFrom)}–{formatPace(efficiency.paceTo)}/км,
+                  {' '}{efficiency.sessionCount} пробежек. На малой выборке цифра шумит.
+                </Text>
+              </>
+            ) : (
+              <Text style={styles.empty}>
+                Нужно хотя бы четыре уличные пробежки в похожем темпе, чтобы было что сравнивать.
               </Text>
-              <Text style={styles.efficiencyHint}>
-                Темп {formatPace(efficiency.paceFrom)}–{formatPace(efficiency.paceTo)}/км,
-                {' '}{efficiency.sessionCount} пробежек. На малой выборке цифра шумит.
-              </Text>
-            </>
-          ) : (
-            <Text style={styles.empty}>
-              Нужно хотя бы четыре уличные пробежки в похожем темпе, чтобы было что сравнивать.
-            </Text>
-          )}
-        </SectionCard>
+            )}
+          </SectionCard>
+        )}
 
         <SectionCard label="ЛИЧНЫЕ РЕКОРДЫ">
           {records.longestDistanceMeters ||

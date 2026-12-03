@@ -132,6 +132,10 @@ export function HistoryScreen({ navigation }: Props) {
           renderItem={({ item }) => {
             const activity = activityOf(item.mode);
             const outdoor = activity.hasGps;
+            const showsSpeed = activity.speed === 'speed';
+            const pace = showsSpeed
+              ? formatSpeed(item.avgPaceSecPerKm, item.distanceMeters)
+              : formatPace(item.avgPaceSecPerKm, item.distanceMeters);
             return (
               <TouchableOpacity
                 style={styles.row}
@@ -155,19 +159,15 @@ export function HistoryScreen({ navigation }: Props) {
                   <Text style={styles.rowMetrics}>
                     {formatDuration(item.durationSec)}
                     {outdoor
-                      ? ` · ${formatDistanceKm(item.distanceMeters)} км · ${
-                          activity.speed === 'speed'
-                            ? `${formatSpeed(item.avgPaceSecPerKm)} км/ч`
-                            : `${formatPace(item.avgPaceSecPerKm)}/км`
-                        }`
-                      : `${item.caloriesKcal !== undefined ? ` · ${formatKcal(item.caloriesKcal)} ккал` : ''} · ${item.avgHr} уд/мин`}
+                      ? ` · ${formatDistanceKm(item.distanceMeters)} км`
+                      : item.caloriesKcal !== undefined && ` · ${formatKcal(item.caloriesKcal)} ккал`}
+                    {outdoor && pace !== '—' && ` · ${pace}${showsSpeed ? ' км/ч' : '/км'}`}
+                    {!outdoor && item.avgHr > 0 && ` · ${item.avgHr} уд/мин`}
                   </Text>
                 </View>
-                <StatusBadge
-                  label={activity.badge}
-                  tone={outdoor ? 'success' : 'neutral'}
-                  dot
-                />
+                {(item.mode !== 'other' || item.avgHr > 0) && (
+                  <StatusBadge label={activity.badge} tone={outdoor ? 'success' : 'neutral'} dot />
+                )}
               </TouchableOpacity>
             );
           }}

@@ -6,6 +6,7 @@ import { StatusBadge } from './StatusBadge';
 
 interface Props {
   activity: Activity;
+  description?: string;
   /** Строка под разделителем: готовность GPS для видов с GPS, простое «Без GPS» для остальных. */
   footer: string;
   footerTone?: 'ok' | 'muted' | 'warning';
@@ -22,8 +23,8 @@ const FOOTER_DOT = {
  * готовности. Выбирают вид в сетке над ней (`ActivityGrid`), так что карточка всегда
  * про выбранный вид, обведена красным и помечена «ВЫБРАН».
  */
-export function ModeCard({ activity, footer, footerTone = 'muted' }: Props) {
-  const { title, description } = activity;
+export function ModeCard({ activity, description = activity.description, footer, footerTone = 'muted' }: Props) {
+  const { title } = activity;
   const icon = activity.icon as keyof typeof Ionicons.glyphMap;
 
   return (

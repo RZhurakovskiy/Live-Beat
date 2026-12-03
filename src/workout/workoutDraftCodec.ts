@@ -4,6 +4,7 @@ import {
   type IntervalSettings,
   type PauseInterval,
   type RoutePoint,
+  type SensorMode,
   type WorkoutMode,
 } from '../types';
 import { decodeIntervalConfig } from '../utils/intervals';
@@ -17,6 +18,7 @@ import { decodeIntervalConfig } from '../utils/intervals';
 /** Черновик тренировки в том виде, в каком он лежит в базе. */
 export interface WorkoutDraft {
   mode: WorkoutMode;
+  sensorMode: SensorMode;
   startedAt: number;
   hrSamples: HrSample[];
   route: RoutePoint[];
@@ -95,6 +97,7 @@ export function decodeWorkoutDraft(json: string, now: number): WorkoutDraft | nu
 
   return {
     mode: d.mode,
+    sensorMode: d.sensorMode === 'withoutSensor' ? 'withoutSensor' : 'withSensor',
     startedAt: d.startedAt,
     hrSamples,
     route,

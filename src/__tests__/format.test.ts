@@ -1,4 +1,11 @@
-import { formatRelativeDate, formatTotalTime, pluralRu, startOfWeekMs } from '../utils/format';
+import { formatPace, formatRelativeDate, formatSpeed, formatTotalTime, pluralRu, startOfWeekMs } from '../utils/format';
+
+it('omits pace and speed for a route that rounds to zero kilometers', () => {
+  expect(formatPace(8000, 4)).toBe('—');
+  expect(formatSpeed(8000, 4)).toBe('—');
+  expect(formatPace(400, 50)).toBe('6:40');
+  expect(formatSpeed(400, 50)).toBe('9.0');
+});
 
 // Пользователь видит местное время, поэтому данные для тестов строятся местным
 // конструктором Date, а не строками в UTC.

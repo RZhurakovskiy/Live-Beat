@@ -4,7 +4,6 @@ import { useSessionStore } from '../store/sessionStore';
 import { profileMaxHr } from '../utils/heartRateZones';
 import {
   requestNotificationPermission,
-  startWorkoutForegroundService,
   stopWorkoutForegroundService,
   updateWorkoutNotification,
 } from './foregroundService';
@@ -28,6 +27,7 @@ let lastNotification: NotificationText | null = null;
 
 function refreshNotification(): void {
   const session = useSessionStore.getState();
+  if (!session.activeWorkout) return;
   const profile = useProfileStore.getState().profile;
   const text = notificationFromState(
     {
@@ -40,7 +40,7 @@ function refreshNotification(): void {
   );
   if (sameNotification(lastNotification, text)) return;
   lastNotification = text;
-  updateWorkoutNotification(text.title, text.body).catch(() => {});
+  updateWorkoutNotification(text.title, text.body, session.activeWorkout.sensorMode === 'withSensor').catch(() => {});
 }
 
 function startNotificationUpdates(): void {
@@ -75,13 +75,14 @@ function stopWatchdog(): void {
  * фоне (низкий заряд, энергосбережение), а вместе с ним и тренировку.
  */
 export async function beginWorkoutService(): Promise<void> {
-  // Не зависит от разрешения на уведомления: связь тренировки без сервиса тоже надо сторожить.
-  startWatchdog();
+  const workout = useSessionStore.getState().activeWorkout;
+  if (!workout) return;
+  if (workout.sensorMode === 'withSensor') startWatchdog();
   try {
     const granted = await requestNotificationPermission();
-    if (!granted) return;
-    await startWorkoutForegroundService();
+    if (!granted || useSessionStore.getState().activeWorkout?.startedAt !== workout.startedAt) return;
     startNotificationUpdates();
+    refreshNotification();
   } catch {
     // тренировка всё равно идёт, просто без дополнительной защиты
   }

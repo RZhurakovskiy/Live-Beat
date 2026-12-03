@@ -4,6 +4,7 @@ const NOW = 1_800_000_000_000;
 
 const draft: WorkoutDraft = {
   mode: 'outdoor',
+  sensorMode: 'withSensor',
   startedAt: NOW - 90 * 60 * 1000,
   hrSamples: [
     { t: NOW - 60000, bpm: 142 },
@@ -22,6 +23,14 @@ const draft: WorkoutDraft = {
 describe('workout draft codec', () => {
   it('round-trips a running workout', () => {
     expect(decodeWorkoutDraft(encodeWorkoutDraft(draft), NOW)).toEqual(draft);
+  });
+
+  it('preserves the sensor choice and defaults legacy drafts to a workout with a sensor', () => {
+    const withoutSensor: WorkoutDraft = { ...draft, sensorMode: 'withoutSensor', targetZoneRange: null, hrSamples: [] };
+    expect(decodeWorkoutDraft(encodeWorkoutDraft(withoutSensor), NOW)).toEqual(withoutSensor);
+
+    const legacy = JSON.stringify({ ...draft, sensorMode: undefined });
+    expect(decodeWorkoutDraft(legacy, NOW)).toEqual(draft);
   });
 
   it('drops a draft older than a day', () => {

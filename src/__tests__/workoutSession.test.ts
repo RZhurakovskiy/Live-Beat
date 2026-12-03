@@ -65,6 +65,22 @@ describe('buildWorkoutSession', () => {
     expect(session.minHr).toBe(0);
   });
 
+  it('keeps elapsed time, GPS distance and pace in an outdoor workout without pulse', () => {
+    const outdoor = workout({
+      mode: 'outdoor',
+      hrSamples: [],
+      route: [
+        { lat: 60, lng: 30, t: START },
+        { lat: 60.001, lng: 30, t: START + 60_000 },
+      ],
+    });
+    const session = buildWorkoutSession('gps-only', outdoor, PROFILE, START + 60_000);
+
+    expect(session).toMatchObject({ durationSec: 60, avgHr: 0, hrSamples: [], route: outdoor.route });
+    expect(session.distanceMeters).toBeGreaterThan(100);
+    expect(session.avgPaceSecPerKm).toBeGreaterThan(0);
+  });
+
   it('has no calories without a profile', () => {
     expect(buildWorkoutSession('id-1', workout(), null, START + 60_000).caloriesKcal).toBeUndefined();
   });

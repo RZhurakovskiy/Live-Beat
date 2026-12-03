@@ -6,7 +6,7 @@ const MAX_HR = 190;
 
 function state(extra: Partial<NotificationState> = {}, workout: Partial<NonNullable<NotificationState['workout']>> = {}): NotificationState {
   return {
-    workout: { startedAt: START, pausedMs: 0, pausedAt: null, currentBpm: 148, ...workout },
+    workout: { mode: 'treadmill', sensorMode: 'withSensor', startedAt: START, pausedMs: 0, pausedAt: null, currentBpm: 148, ...workout },
     connectionStatus: 'connected',
     sensorContact: 'ok',
     maxHr: MAX_HR,
@@ -39,6 +39,11 @@ describe('notificationFromState', () => {
       'Датчик потерян, переподключаемся…',
     );
     expect(notificationFromState(state({ connectionStatus: 'disconnected' }), NOW).body).toContain('потерян');
+  });
+
+  it('shows elapsed time without reporting a lost sensor in workouts without one', () => {
+    const workout = state({ connectionStatus: 'disconnected' }, { sensorMode: 'withoutSensor' });
+    expect(notificationFromState(workout, NOW)).toEqual({ title: 'Тренировка · 32:15', body: 'Беговая дорожка' });
   });
 
   it('names a missing skin contact', () => {
