@@ -17,6 +17,8 @@ export type Gender = 'male' | 'female';
 /** Профиль пользователя: по нему считаются калории и максимальный пульс для зон. */
 export interface UserProfile {
   weightKg: number;
+  /** Рост в сантиметрах. В профилях из ранних версий может отсутствовать. */
+  heightCm?: number;
   age: number;
   gender: Gender;
   /**
@@ -25,6 +27,11 @@ export interface UserProfile {
    * пола, см. `profileMaxHr` в `utils/heartRateZones.ts`.
    */
   maxHrBpm?: number;
+}
+
+/** Проверяет рост при заполнении профиля и чтении файла истории. */
+export function isValidHeightCm(value: unknown): value is number {
+  return typeof value === 'number' && Number.isFinite(value) && value > 0;
 }
 
 /** Одно показание пульса: время (мс с эпохи) и удары в минуту. */

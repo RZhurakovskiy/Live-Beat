@@ -1,48 +1,40 @@
-import { Ionicons } from '@expo/vector-icons';
-import { LinearGradient } from 'expo-linear-gradient';
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BottomCta } from '../components/BottomCta';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { setFlag } from '../db/database';
 import { ONBOARDING_DONE_FLAG } from '../onboarding';
 import { RootStackScreenProps } from '../navigation/types';
-import { colors, fonts, gradients, radii, spacing, typography } from '../theme';
+import { colors, fonts, radii, spacing, typography } from '../theme';
 
 type Props = RootStackScreenProps<'Welcome'>;
 
-/** Интро на свежей установке. «Начать» ведёт на чек-лист настройки. */
+/** Интро на свежей установке. «Начать» ведёт к заполнению профиля. */
 export function WelcomeScreen({ navigation }: Props) {
+  /** Отмечает просмотр приветствия перед переходом к профилю. */
   const handleStart = () => {
-    // Запоминаем сразу: флаг значит «интро видели», а не «настройку закончили»,
-    // законченность чек-лист отслеживает сам.
     setFlag(ONBOARDING_DONE_FLAG, 'true').catch(() => {});
-    navigation.replace('Setup');
+    navigation.replace('Profile');
   };
 
   return (
     <SafeAreaView style={styles.safe}>
       <ScreenHeader dotColor={colors.green} />
 
-      {/* В макете в этой карточке фото бегуна. Пока его нет, здесь градиент и знак
-          бренда той же формы и того же веса на экране, так что потом <Image>
-          встанет на место, ничего не сдвинув вокруг. */}
       <View style={styles.hero}>
-        <LinearGradient
-          colors={gradients.accent}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={styles.heroFill}
-        >
-          <Ionicons name="pulse" size={72} color="rgba(255,255,255,0.92)" />
-        </LinearGradient>
+        <Image
+          source={require('../../assets/welcome-trail-runner.jpg')}
+          style={styles.heroImage}
+          resizeMode="cover"
+          accessible={false}
+        />
       </View>
 
       <View style={styles.copy}>
         <Text style={styles.brand}>LIVEBEAT</Text>
-        <Text style={styles.slogan}>Тренируйся с пульсом в реальном времени</Text>
+        <Text style={styles.slogan}>Записывай тренировки</Text>
         <Text style={styles.description}>
-          Подключи пульсометр и получай точные зоны, калории и аналитику прямо во время тренировки.
+          Выбирай вид активности и следи за прогрессом. История хранится на этом телефоне.
         </Text>
       </View>
 
@@ -66,10 +58,9 @@ const styles = StyleSheet.create({
     aspectRatio: 1,
     marginTop: spacing.sm,
   },
-  heroFill: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
+  heroImage: {
+    width: '100%',
+    height: '100%',
   },
   copy: {
     flex: 1,

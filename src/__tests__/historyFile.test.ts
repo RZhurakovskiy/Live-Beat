@@ -177,11 +177,16 @@ describe('decodeProfile', () => {
     // Файлы прежних версий максимума не содержат: профиль читается как раньше.
     expect(decodeProfile(PROFILE)).not.toHaveProperty('maxHrBpm');
   });
+
+  it('ignores a malformed optional height without dropping the profile', () => {
+    expect(decodeProfile({ ...PROFILE, heightCm: '178' })).toEqual(PROFILE);
+    expect(decodeProfile({ ...PROFILE, heightCm: 0 })).toEqual(PROFILE);
+  });
 });
 
-describe('round trip of the maximum pulse', () => {
-  it('survives export and import', () => {
-    const profile = { ...PROFILE, maxHrBpm: 188 };
+describe('round trip of optional profile fields', () => {
+  it('preserves height and maximum pulse through export and import', () => {
+    const profile = { ...PROFILE, heightCm: 178.5, maxHrBpm: 188 };
     const parsed = parseHistoryFile(buildHistoryFile([], profile, 1_700_000_000_000));
     if (!parsed.ok) throw new Error('file should parse');
     expect(parsed.profile).toEqual(profile);

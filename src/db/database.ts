@@ -79,6 +79,13 @@ export async function initDatabase(): Promise<void> {
   } catch {
     // колонка уже есть
   }
+  /** Рост добавляется с NULL, чтобы сохранённые профили не требовали повторного ввода. */
+  try {
+    await db.execAsync('ALTER TABLE profile ADD COLUMN height_cm REAL;');
+  } catch (error) {
+    const columns = await db.getAllAsync<{ name: string }>('PRAGMA table_info(profile)');
+    if (!columns.some((column) => column.name === 'height_cm')) throw error;
+  }
   // Паузы тренировки JSON-массивом (для сплитов без пауз) и пульс восстановления.
   // У тренировок, записанных раньше, все три NULL.
   // Настройка интервального таймера JSON-объектом (кроссфит).
@@ -188,12 +195,17 @@ export async function saveDeviceModel(deviceId: string, model: string): Promise<
 /** Профиль пользователя или `null`, если его ещё не заполняли. */
 export async function getProfile(): Promise<UserProfile | null> {
   const db = await getDb();
-  const row = await db.getFirstAsync<{ weight_kg: number; age: number; gender: string; max_hr: number | null }>(
-    'SELECT weight_kg, age, gender, max_hr FROM profile WHERE id = 1',
-  );
+  const row = await db.getFirstAsync<{
+    weight_kg: number;
+    height_cm: number | null;
+    age: number;
+    gender: string;
+    max_hr: number | null;
+  }>('SELECT weight_kg, height_cm, age, gender, max_hr FROM profile WHERE id = 1');
   if (!row) return null;
   return {
     weightKg: row.weight_kg,
+    heightCm: row.height_cm ?? undefined,
     age: row.age,
     gender: row.gender as UserProfile['gender'],
     maxHrBpm: row.max_hr ?? undefined,
@@ -204,9 +216,17 @@ export async function getProfile(): Promise<UserProfile | null> {
 export async function saveProfile(profile: UserProfile): Promise<void> {
   const db = await getDb();
   await db.runAsync(
-    `INSERT INTO profile (id, weight_kg, age, gender, max_hr) VALUES (1, $weightKg, $age, $gender, $maxHr)
-     ON CONFLICT(id) DO UPDATE SET weight_kg = $weightKg, age = $age, gender = $gender, max_hr = $maxHr`,
-    { $weightKg: profile.weightKg, $age: profile.age, $gender: profile.gender, $maxHr: profile.maxHrBpm ?? null },
+    `INSERT INTO profile (id, weight_kg, height_cm, age, gender, max_hr)
+     VALUES (1, $weightKg, $heightCm, $age, $gender, $maxHr)
+     ON CONFLICT(id) DO UPDATE SET
+       weight_kg = $weightKg, height_cm = $heightCm, age = $age, gender = $gender, max_hr = $maxHr`,
+    {
+      $weightKg: profile.weightKg,
+      $heightCm: profile.heightCm ?? null,
+      $age: profile.age,
+      $gender: profile.gender,
+      $maxHr: profile.maxHrBpm ?? null,
+    },
   );
 }
 

@@ -9,7 +9,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
@@ -20,9 +19,9 @@ import {
   requestEnableBluetooth,
   subscribeBluetoothReadiness,
 } from '../ble/heartRate';
-import { BottomCta } from '../components/BottomCta';
 import { GoalsSection } from '../components/GoalsSection';
 import { HistoryDataSection } from '../components/HistoryDataSection';
+import { ProfileForm } from '../components/ProfileForm';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { ScreenTitle } from '../components/ScreenTitle';
 import { SectionCard } from '../components/SectionCard';
@@ -34,11 +33,8 @@ import {
   requestLocationPermissions,
 } from '../location/backgroundLocation';
 import { RootStackParamList } from '../navigation/types';
-import { useProfileStore } from '../store/profileStore';
 import { useSessionStore } from '../store/sessionStore';
 import { colors, fonts, radii, spacing } from '../theme';
-import { Gender, UserProfile } from '../types';
-import { estimateMaxHr, isValidMaxHr, MAX_MAX_HR, MIN_MAX_HR } from '../utils/heartRateZones';
 import { checkNotificationPermission, requestNotificationPermission } from '../workout/foregroundService';
 
 type PermissionKey = 'bluetooth' | 'notifications' | 'location';
@@ -118,40 +114,12 @@ const PERMISSIONS: PermissionRow[] = [
   },
 ];
 
-interface Props {
-  /** Экран показан шагом интро (с кнопкой «Готово»), а не вкладкой «Настройки». */
-  onboarding?: boolean;
-}
-
-/**
- * Чек-лист настройки: профиль, системные разрешения и датчик с живым пульсом.
- * Один и тот же экран служит вкладкой «Настройки» и шагом интро.
- */
-export function SetupScreen({ onboarding = false }: Props) {
+/** Настройки профиля, разрешений, датчика и истории. */
+export function SetupScreen() {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
-  const profile = useProfileStore((s) => s.profile);
-  const updateProfile = useProfileStore((s) => s.updateProfile);
   const connectedDevice = useSessionStore((s) => s.connectedDevice);
   const liveBpm = useSessionStore((s) => s.liveBpm);
 
-  // useState: поля ввода управляемые, их значения рисуются в TextInput. В базу профиль
-  // уходит только по onBlur, а не на каждое нажатие клавиши.
-  const [weight, setWeight] = useState(profile ? String(profile.weightKg) : '');
-  const [age, setAge] = useState(profile ? String(profile.age) : '');
-  const [gender, setGender] = useState<Gender>(profile?.gender ?? 'male');
-  // useState: свой максимум пульса необязателен, пустое поле значит «считать по формуле».
-  // Хранится строкой, как и остальные поля ввода.
-  const [maxHr, setMaxHr] = useState(profile?.maxHrBpm ? String(profile.maxHrBpm) : '');
-
-  // Профиль может появиться не из этих полей, а из загруженного файла истории. Пустые
-  // поля тогда подхватывают его; уже набранное не трогаем.
-  useEffect(() => {
-    if (!profile) return;
-    setWeight((prev) => prev || String(profile.weightKg));
-    setAge((prev) => prev || String(profile.age));
-    setGender(profile.gender);
-    setMaxHr((prev) => prev || (profile.maxHrBpm ? String(profile.maxHrBpm) : ''));
-  }, [profile]);
   // useState: статусы рисуются в строках разрешений и решают, что делает кнопка.
   const [permissions, setPermissions] = useState<Record<PermissionKey, PermissionState>>({
     bluetooth: 'missing',
@@ -195,9 +163,6 @@ export function SetupScreen({ onboarding = false }: Props) {
     }, [refreshPermissions]),
   );
 
-  const weightValue = Number(weight.replace(',', '.'));
-  const ageValue = Number(age);
-  const profileValid = weightValue > 0 && weightValue < 300 && ageValue > 0 && ageValue < 120;
   const permissionsDone = PERMISSIONS.every((p) => permissions[p.key] === 'granted');
   // Какие из выданных разрешений на деле не работают, потому что функция выключена.
   const radioOff: Record<PermissionKey, boolean> = {
@@ -207,33 +172,6 @@ export function SetupScreen({ onboarding = false }: Props) {
   };
   const anyRadioOff = permissionsDone && (bluetoothOff || locationOff);
   const sensorDone = connectedDevice !== null;
-
-  // Свой максимум пульса: пустое поле значит «не указан». Неправдоподобное число (опечатка вроде 19
-  // или 400) тоже не сохраняется, а зоны остаются на формуле, о чём говорит подпись под полем.
-  const manualMaxHr = maxHr === '' ? undefined : Number(maxHr);
-  const maxHrInvalid = manualMaxHr !== undefined && !isValidMaxHr(manualMaxHr);
-  const formulaMaxHr = ageValue > 0 && ageValue < 120 ? estimateMaxHr(ageValue, gender) : null;
-  const formulaNote = formulaMaxHr !== null ? ` (сейчас ${formulaMaxHr})` : '';
-
-  /** Профиль из полей экрана. Свой максимум пульса входит, только если он правдоподобен. */
-  const profileFromFields = (nextGender: Gender): UserProfile => ({
-    weightKg: weightValue,
-    age: ageValue,
-    gender: nextGender,
-    ...(isValidMaxHr(manualMaxHr) ? { maxHrBpm: manualMaxHr } : {}),
-  });
-
-  // Сохраняется по уходу из поля, а не кнопкой: в макете в этой секции кнопки
-  // сохранения нет, обратная связь это зелёная галочка.
-  const persistProfile = () => {
-    if (!profileValid) return;
-    updateProfile(profileFromFields(gender));
-  };
-
-  const handleGenderChange = (next: Gender) => {
-    setGender(next);
-    if (profileValid) updateProfile(profileFromFields(next));
-  };
 
   const handlePermission = async (row: PermissionRow) => {
     if (permissions[row.key] === 'refused') {
@@ -251,80 +189,13 @@ export function SetupScreen({ onboarding = false }: Props) {
     <SafeAreaView style={styles.safe}>
       <ScreenHeader dotColor={colors.green} />
 
-      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <ScreenTitle
           title="Настройка"
           subtitle="Все данные сохраняются и обрабатываются исключительно локально на вашем смартфоне."
         />
 
-        <SectionCard
-          label="1. ЛИЧНЫЙ ПРОФИЛЬ"
-          variant={profileValid ? 'complete' : 'plain'}
-        >
-          <View style={styles.fieldRow}>
-            <View style={styles.field}>
-              <Text style={styles.fieldLabel}>ВЕС</Text>
-              <TextInput
-                style={styles.input}
-                value={weight}
-                onChangeText={setWeight}
-                onBlur={persistProfile}
-                keyboardType="decimal-pad"
-                placeholder="Укажите кг"
-                placeholderTextColor={colors.textMuted}
-              />
-            </View>
-            <View style={styles.field}>
-              <Text style={styles.fieldLabel}>ВОЗРАСТ</Text>
-              <TextInput
-                style={styles.input}
-                value={age}
-                onChangeText={setAge}
-                onBlur={persistProfile}
-                keyboardType="number-pad"
-                placeholder="Лет"
-                placeholderTextColor={colors.textMuted}
-              />
-            </View>
-          </View>
-
-          <Text style={styles.fieldLabel}>ПОЛ</Text>
-          <View style={styles.fieldRow}>
-            {(['male', 'female'] as const).map((value) => (
-              <TouchableOpacity
-                key={value}
-                style={[styles.segment, gender === value && styles.segmentActive]}
-                onPress={() => handleGenderChange(value)}
-              >
-                <Text style={[styles.segmentLabel, gender === value && styles.segmentLabelActive]}>
-                  {value === 'male' ? 'Мужской' : 'Женский'}
-                </Text>
-              </TouchableOpacity>
-            ))}
-          </View>
-
-          <Text style={styles.fieldLabel}>
-            МАКС. ПУЛЬС <Text style={styles.fieldLabelOptional}>необязательно</Text>
-          </Text>
-          <TextInput
-            style={styles.input}
-            value={maxHr}
-            onChangeText={(text) => setMaxHr(text.replace(/\D/g, '').slice(0, 3))}
-            onBlur={persistProfile}
-            keyboardType="number-pad"
-            placeholder={formulaMaxHr !== null ? `По формуле: ${formulaMaxHr}` : 'По формуле'}
-            placeholderTextColor={colors.textMuted}
-          />
-          {/* Три состояния подписи: поле пустое (объясняем, что можно не заполнять), заполнено верно
-              (говорим, что зоны от него и прошлые тоже пересчитаются) и заполнено с опечаткой. */}
-          <Text style={[styles.fieldHint, maxHrInvalid && styles.fieldHintWarning]}>
-            {maxHrInvalid
-              ? `Допустимо от ${MIN_MAX_HR} до ${MAX_MAX_HR}. Пока зоны считаются по формуле${formulaNote}.`
-              : manualMaxHr !== undefined
-                ? `Зоны считаются от вашего значения, зоны прошлых тренировок тоже пересчитаются. Очистите поле, и вернётся формула${formulaNote}.`
-                : `Если не знаете свой максимум, оставьте поле пустым: зоны посчитаются по формуле от возраста и пола${formulaNote}.`}
-          </Text>
-        </SectionCard>
+        <ProfileForm />
 
         <SectionCard
           label="2. РАЗРЕШЕНИЯ СИСТЕМЫ"
@@ -405,37 +276,23 @@ export function SetupScreen({ onboarding = false }: Props) {
           </TouchableOpacity>
           {/* Диагностика этого датчика, поэтому она стоит рядом с датчиком, а не в
               общей куче несвязанных ссылок. */}
-          {!onboarding && (
-            <TouchableOpacity
-              style={styles.extraRow}
-              activeOpacity={0.85}
-              onPress={() => navigation.navigate('BleLog')}
-            >
-              <Ionicons name="document-text-outline" size={18} color={colors.textSecondary} />
-              <Text style={styles.extraLabel}>Журнал датчика</Text>
-              <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
-            </TouchableOpacity>
-          )}
+          <TouchableOpacity
+            style={styles.extraRow}
+            activeOpacity={0.85}
+            onPress={() => navigation.navigate('BleLog')}
+          >
+            <Ionicons name="document-text-outline" size={18} color={colors.textSecondary} />
+            <Text style={styles.extraLabel}>Журнал датчика</Text>
+            <Ionicons name="chevron-forward" size={18} color={colors.textMuted} />
+          </TouchableOpacity>
         </SectionCard>
 
-        {!onboarding && <VoiceSection />}
+        <VoiceSection />
 
-        {!onboarding && <GoalsSection />}
+        <GoalsSection />
 
-        {!onboarding && <HistoryDataSection />}
+        <HistoryDataSection />
       </ScrollView>
-
-      {onboarding && (
-        <BottomCta
-          label="Готово"
-          onPress={() => navigation.replace('Tabs')}
-          footer={
-            profileValid && permissionsDone && sensorDone
-              ? undefined
-              : 'Можно закончить настройку позже во вкладке «Настройки»'
-          }
-        />
-      )}
     </SafeAreaView>
   );
 }
@@ -452,67 +309,6 @@ const styles = StyleSheet.create({
     gap: spacing.lg,
     paddingTop: spacing.lg,
     paddingBottom: spacing.lg,
-  },
-  fieldRow: {
-    flexDirection: 'row',
-    gap: spacing.md,
-  },
-  field: {
-    flex: 1,
-    gap: spacing.sm,
-  },
-  fieldLabel: {
-    color: colors.textMuted,
-    fontFamily: fonts.bold,
-    fontSize: 11,
-    fontWeight: '700',
-    letterSpacing: 0.8,
-  },
-  // «необязательно» рядом с подписью поля: тише самой подписи, чтобы не выглядело требованием.
-  fieldLabelOptional: {
-    fontFamily: fonts.regular,
-    fontWeight: '400',
-    letterSpacing: 0,
-  },
-  fieldHint: {
-    color: colors.textMuted,
-    fontFamily: fonts.regular,
-    fontSize: 12,
-    lineHeight: 17,
-  },
-  fieldHintWarning: {
-    color: colors.amber,
-  },
-  input: {
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radii.sm,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.md,
-    color: colors.textPrimary,
-    fontFamily: fonts.semibold,
-    fontSize: 15,
-    fontWeight: '600',
-  },
-  segment: {
-    flex: 1,
-    backgroundColor: colors.surfaceAlt,
-    borderRadius: radii.button,
-    borderWidth: 1.5,
-    borderColor: 'transparent',
-    paddingVertical: spacing.md,
-    alignItems: 'center',
-  },
-  segmentActive: {
-    borderColor: colors.green,
-  },
-  segmentLabel: {
-    color: colors.textSecondary,
-    fontFamily: fonts.semibold,
-    fontSize: 14,
-    fontWeight: '600',
-  },
-  segmentLabelActive: {
-    color: colors.textPrimary,
   },
   permission: {
     flexDirection: 'row',

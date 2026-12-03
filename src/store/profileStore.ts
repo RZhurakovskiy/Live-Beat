@@ -10,7 +10,10 @@ interface ProfileState {
   updateProfile: (profile: UserProfile) => Promise<void>;
 }
 
-/** Стор профиля: вес, возраст и пол для калорий и зон пульса. Хранится в базе. */
+/** Записи идут по очереди, если поля в настройках сохраняются одно за другим. */
+let lastProfileWrite = Promise.resolve();
+
+/** Стор локального профиля для настроек, калорий и зон пульса. */
 export const useProfileStore = create<ProfileState>((set) => ({
   profile: null,
   loaded: false,
@@ -20,8 +23,12 @@ export const useProfileStore = create<ProfileState>((set) => ({
     set({ profile, loaded: true });
   },
 
-  updateProfile: async (profile: UserProfile) => {
-    await saveProfile(profile);
-    set({ profile });
+  updateProfile: (profile: UserProfile) => {
+    const write = lastProfileWrite.then(async () => {
+      await saveProfile(profile);
+      set({ profile });
+    });
+    lastProfileWrite = write.catch(() => {});
+    return write;
   },
 }));

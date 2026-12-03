@@ -1,4 +1,4 @@
-import { isWorkoutMode, type HrRecovery, type HrSample, type RoutePoint, type UserProfile, type WorkoutSession } from '../types';
+import { isValidHeightCm, isWorkoutMode, type HrRecovery, type HrSample, type RoutePoint, type UserProfile, type WorkoutSession } from '../types';
 import { decodePauses } from '../workout/workoutDraftCodec';
 import { isValidMaxHr } from './heartRateZones';
 import { decodeIntervalConfig } from './intervals';
@@ -86,6 +86,7 @@ export function decodeProfile(raw: unknown): UserProfile | null {
   // отбрасывается, а профиль остаётся: зоны тогда считаются по формуле, как у человека без него.
   return {
     weightKg: p.weightKg,
+    ...(isValidHeightCm(p.heightCm) ? { heightCm: p.heightCm } : {}),
     age: p.age,
     gender: p.gender,
     ...(isValidMaxHr(p.maxHrBpm) ? { maxHrBpm: p.maxHrBpm } : {}),

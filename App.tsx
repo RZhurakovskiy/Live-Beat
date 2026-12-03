@@ -18,7 +18,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import './src/location/backgroundLocation';
 import './src/workout/foregroundService';
 import { getFlag, initDatabase, recalculateStoredCaloriesOnce } from './src/db/database';
-import { ONBOARDING_DONE_FLAG } from './src/onboarding';
+import { ONBOARDING_DONE_FLAG, resolveInitialRoute } from './src/onboarding';
 import { startTimerCoach } from './src/workout/timerCoach';
 import { startVoiceCoach } from './src/workout/voiceCoach';
 import { restoreWorkoutDraft, startWorkoutDraftAutosave } from './src/workout/workoutDraft';
@@ -45,9 +45,7 @@ export default function App() {
   // useState: от этих флагов зависит, что нарисовано, прелоадер или приложение.
   const [ready, setReady] = useState(false);
   const [minTimePassed, setMinTimePassed] = useState(false);
-  // Решается один раз, до монтирования навигатора: свежая установка открывается на
-  // интро, остальные сразу на вкладках. Состояние, потому что значение приходит из
-  // базы асинхронно и должно попасть в рендер навигатора.
+  /** Маршрут определяется после загрузки профиля и черновика, до монтирования стека. */
   const [initialRoute, setInitialRoute] = useState<keyof RootStackParamList>('Tabs');
   const [fontsLoaded] = useFonts({
     Manrope_400Regular,
@@ -61,16 +59,26 @@ export default function App() {
 
   useEffect(() => {
     initDatabase()
-      .then(() =>
-        Promise.all([
-          loadProfile(),
-          loadLastKnownDevice(),
-          recalculateStoredCaloriesOnce().catch(() => 0),          restoreWorkoutDraft().catch(() => ({ kind: 'none' as const })),
-          getFlag(ONBOARDING_DONE_FLAG)
-            .then((seen) => setInitialRoute(seen ? 'Tabs' : 'Welcome'))
-            .catch(() => {}),
-        ]),
-      )
+      .then(async () => {
+        const [seenWelcome] = await Promise.all([
+          getFlag(ONBOARDING_DONE_FLAG).catch(() => null),
+          loadProfile().catch(() => {}),
+          loadLastKnownDevice().catch(() => {}),
+        ]);
+        await Promise.all([
+          recalculateStoredCaloriesOnce().catch(() => 0),
+          restoreWorkoutDraft().catch(() => {}),
+        ]);
+        const { profile, loaded } = useProfileStore.getState();
+        const { activeWorkout, pendingSession } = useSessionStore.getState();
+        setInitialRoute(resolveInitialRoute({
+          profileLoaded: loaded,
+          hasProfile: profile !== null,
+          seenWelcome: Boolean(seenWelcome),
+          hasWorkoutToRestore: activeWorkout !== null || pendingSession !== null,
+        }));
+      })
+      .catch(() => {})
       .finally(() => {
         startWorkoutDraftAutosave();
         startVoiceCoach();

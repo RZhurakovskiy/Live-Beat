@@ -1,0 +1,285 @@
+import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useRef, useState } from 'react';
+import { Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { useProfileStore } from '../store/profileStore';
+import { colors, fonts, radii, spacing } from '../theme';
+import { isValidHeightCm, type Gender, type UserProfile } from '../types';
+import { estimateMaxHr, isValidMaxHr, MAX_MAX_HR, MIN_MAX_HR } from '../utils/heartRateZones';
+import { GradientButton } from './GradientButton';
+import { SectionCard } from './SectionCard';
+
+const FIELDS = {
+  weight: { label: 'Вес, кг', placeholder: '70', keyboardType: 'decimal-pad' },
+  height: { label: 'Рост, см', placeholder: '175', keyboardType: 'decimal-pad' },
+  age: { label: 'Возраст, лет', placeholder: '35', keyboardType: 'number-pad' },
+  maxHr: { label: 'Макс. пульс, уд/мин', placeholder: '180', keyboardType: 'number-pad' },
+} as const;
+
+type Field = keyof typeof FIELDS;
+type Draft = Record<Field, string> & { gender: Gender | null };
+
+interface Props {
+  /** Вызывается после успешного сохранения на первом запуске. */
+  onComplete?: () => void;
+}
+
+/** Заполняет поля из локального профиля, включая профили предыдущих версий. */
+function draftFromProfile(profile: UserProfile | null): Draft {
+  return {
+    weight: profile ? String(profile.weightKg) : '',
+    height: profile?.heightCm === undefined ? '' : String(profile.heightCm),
+    age: profile ? String(profile.age) : '',
+    maxHr: profile?.maxHrBpm === undefined ? '' : String(profile.maxHrBpm),
+    gender: profile?.gender ?? null,
+  };
+}
+
+/** Общая форма профиля. При первом запуске сохраняется кнопкой, в настройках по уходу из поля. */
+export function ProfileForm({ onComplete }: Props) {
+  const onboarding = onComplete !== undefined;
+  const profile = useProfileStore((state) => state.profile);
+  const updateProfile = useProfileStore((state) => state.updateProfile);
+  /** Черновик хранит ввод сразу и обновляет видимые значения полей. */
+  const [draft, setDraft] = useState<Draft>(() => draftFromProfile(profile));
+  const [submitted, setSubmitted] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
+  const [focusedField, setFocusedField] = useState<Field | null>(null);
+  /** Ссылки нужны для фокуса на первом ошибочном поле и сами не влияют на отрисовку. */
+  const inputs = useRef<Partial<Record<Field, TextInput | null>>>({});
+  /** Отмечает первое чтение профиля, чтобы ответы автосохранения не затирали ввод. */
+  const profileLoaded = useRef(profile !== null);
+
+  useEffect(() => {
+    if (!profile || profileLoaded.current) return;
+    profileLoaded.current = true;
+    const stored = draftFromProfile(profile);
+    setDraft((current) => ({
+      weight: current.weight || stored.weight,
+      height: current.height || stored.height,
+      age: current.age || stored.age,
+      maxHr: current.maxHr || stored.maxHr,
+      gender: current.gender ?? stored.gender,
+    }));
+  }, [profile]);
+
+  const gender = draft.gender ?? (onboarding ? null : 'male');
+  const weight = Number(draft.weight.trim().replace(',', '.'));
+  const height = Number(draft.height.trim().replace(',', '.'));
+  const age = Number(draft.age);
+  const maxHr = draft.maxHr.trim() === '' ? undefined : Number(draft.maxHr);
+  const weightValid = weight > 0 && weight < 300;
+  const heightValid = isValidHeightCm(height) || (!onboarding && !draft.height.trim());
+  const ageValid = age > 0 && age < 120;
+  const maxHrInvalid = maxHr !== undefined && !isValidMaxHr(maxHr);
+  const readyToSave = weightValid && heightValid && ageValid;
+  const estimatedMaxHr = ageValid && gender ? estimateMaxHr(age, gender) : null;
+  const formula = estimatedMaxHr === null
+    ? 'По формуле от возраста и пола.'
+    : `По формуле от возраста и пола: ${estimatedMaxHr} уд/мин.`;
+  const maxHrError = `Введите целое число от ${MIN_MAX_HR} до ${MAX_MAX_HR}.`;
+  const errors = {
+    weight: weightValid ? undefined : 'Введите вес больше нуля и меньше 300 кг.',
+    height: heightValid ? undefined : 'Введите рост в сантиметрах.',
+    age: ageValid ? undefined : 'Введите возраст от 1 до 119 лет.',
+    maxHr: maxHrInvalid ? maxHrError : undefined,
+  };
+
+  /** Сохраняет только заполненный профиль и сообщает об ошибке записи на телефоне. */
+  async function persistProfile(nextGender = gender): Promise<boolean> {
+    if (!readyToSave || nextGender === null) return false;
+    setSaveError(false);
+    try {
+      await updateProfile({
+        weightKg: weight,
+        ...(isValidHeightCm(height) ? { heightCm: height } : {}),
+        age,
+        gender: nextGender,
+        ...(isValidMaxHr(maxHr) ? { maxHrBpm: maxHr } : {}),
+      });
+      return true;
+    } catch {
+      setSaveError(true);
+      return false;
+    }
+  }
+
+  /** Первый запуск продолжается после сохранения в SQLite. */
+  async function handleSubmit() {
+    if (saving) return;
+    setSubmitted(true);
+    const firstInvalid = (Object.keys(FIELDS) as Field[]).find((field) => errors[field] !== undefined);
+    if (firstInvalid || gender === null) {
+      if (firstInvalid) inputs.current[firstInvalid]?.focus();
+      return;
+    }
+    Keyboard.dismiss();
+    setSaving(true);
+    const saved = await persistProfile();
+    setSaving(false);
+    if (saved) onComplete?.();
+  }
+
+  /** Поля в настройках сохраняются по мере ввода, как и в прежней форме. */
+  function handleBlur(field: Field) {
+    setFocusedField((current) => current === field ? null : current);
+    if (!onboarding) void persistProfile();
+  }
+
+  /** Выбор пола обновляет подсказку пульса и сохраняется сразу в настройках. */
+  function handleGenderChange(next: Gender) {
+    setDraft((current) => ({ ...current, gender: next }));
+    if (!onboarding) void persistProfile(next);
+  }
+
+  /** Рисует видимую подпись, поле ввода и сообщение о его состоянии. */
+  function renderField(field: Field) {
+    const { label, placeholder, keyboardType } = FIELDS[field];
+    const optional = field === 'maxHr';
+    const sideBySide = field === 'weight' || field === 'height';
+    const touched = submitted || (!onboarding && draft[field].trim() !== '');
+    const error = touched ? errors[field] : undefined;
+    let hint = error;
+    if (optional && !error) {
+      hint = isValidMaxHr(maxHr) ? 'Зоны пульса рассчитываются по этому значению.' : formula;
+    } else if (optional && error && !onboarding) {
+      hint = `${error} ${formula}`;
+    }
+    return (
+      <View style={[styles.field, sideBySide && styles.rowField]}>
+        <Text style={styles.label}>
+          {label}
+          {optional ? <Text style={styles.optional}> · необязательно</Text> : null}
+        </Text>
+        <TextInput
+          ref={(input) => { inputs.current[field] = input; }}
+          accessibilityLabel={optional ? `${label}, необязательно` : label}
+          accessibilityHint={hint}
+          style={[styles.input, focusedField === field && styles.inputFocused, error && styles.inputError]}
+          value={draft[field]}
+          onChangeText={(text) => setDraft((current) => ({ ...current, [field]: text }))}
+          onFocus={() => setFocusedField(field)}
+          onBlur={() => handleBlur(field)}
+          editable={!saving}
+          keyboardType={keyboardType}
+          placeholder={placeholder}
+          placeholderTextColor={colors.textMuted}
+        />
+        {hint ? (
+          <Text accessibilityLiveRegion={error ? 'polite' : 'none'} style={[styles.hint, error ? styles.error : null]}>
+            {hint}
+          </Text>
+        ) : null}
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.form}>
+      <SectionCard
+        label={onboarding ? undefined : '1. ЛИЧНЫЙ ПРОФИЛЬ'}
+        variant={!onboarding && profile && readyToSave ? 'complete' : 'plain'}
+      >
+        <View style={styles.row}>
+          {renderField('weight')}
+          {renderField('height')}
+        </View>
+        {renderField('age')}
+        <View style={styles.field}>
+          <Text style={styles.label}>Пол</Text>
+          <View style={styles.row}>
+            {(['male', 'female'] as const).map((value) => {
+              const checked = gender === value;
+              return (
+                <TouchableOpacity
+                  key={value}
+                  accessibilityRole="radio"
+                  accessibilityState={{ checked, disabled: saving }}
+                  style={[styles.segment, checked ? styles.selected : null]}
+                  disabled={saving}
+                  onPress={() => handleGenderChange(value)}
+                >
+                  {checked ? <Ionicons accessible={false} name="checkmark" size={16} color={colors.green} /> : null}
+                  <Text style={styles.segmentLabel}>{value === 'male' ? 'Мужской' : 'Женский'}</Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
+          {submitted && gender === null ? (
+            <Text accessibilityLiveRegion="polite" style={[styles.hint, styles.error]}>Выберите пол.</Text>
+          ) : null}
+        </View>
+        {renderField('maxHr')}
+        {saveError ? (
+          <Text accessibilityLiveRegion="polite" style={[styles.hint, styles.error]}>
+            Не удалось сохранить профиль. Попробуйте ещё раз.
+          </Text>
+        ) : null}
+      </SectionCard>
+      {onboarding ? <GradientButton label="Сохранить профиль" onPress={handleSubmit} loading={saving} /> : null}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  form: { gap: spacing.lg },
+  row: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  field: {
+    gap: spacing.xs + 2,
+  },
+  rowField: { flex: 1 },
+  label: {
+    color: colors.textSecondary,
+    fontFamily: fonts.bold,
+    fontSize: 13,
+  },
+  optional: {
+    color: colors.textMuted,
+    fontFamily: fonts.regular,
+  },
+  input: {
+    minHeight: 48,
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radii.button,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    color: colors.textPrimary,
+    fontFamily: fonts.semibold,
+    fontSize: 16,
+  },
+  inputFocused: { borderColor: colors.accentStart },
+  inputError: { borderColor: colors.amber },
+  hint: {
+    color: colors.textMuted,
+    fontFamily: fonts.regular,
+    fontSize: 12,
+    lineHeight: 17,
+  },
+  error: { color: colors.amber },
+  segment: {
+    flex: 1,
+    minHeight: 48,
+    flexDirection: 'row',
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: spacing.xs,
+    padding: spacing.sm,
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radii.button,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+  },
+  selected: { borderColor: colors.green },
+  segmentLabel: {
+    flexShrink: 1,
+    textAlign: 'center',
+    color: colors.textPrimary,
+    fontFamily: fonts.semibold,
+    fontSize: 14,
+  },
+});

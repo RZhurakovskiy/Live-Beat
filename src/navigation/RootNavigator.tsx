@@ -1,9 +1,9 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ActiveWorkoutScreen } from '../screens/ActiveWorkoutScreen';
 import { BleLogScreen } from '../screens/BleLogScreen';
+import { ProfileScreen } from '../screens/ProfileScreen';
 import { ScanDeviceScreen } from '../screens/ScanDeviceScreen';
 import { SessionDetailsScreen } from '../screens/SessionDetailsScreen';
-import { SetupScreen } from '../screens/SetupScreen';
 import { StatsScreen } from '../screens/StatsScreen';
 import { WelcomeScreen } from '../screens/WelcomeScreen';
 import { WorkoutSummaryScreen } from '../screens/WorkoutSummaryScreen';
@@ -12,14 +12,8 @@ import { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
-// Чек-лист настройки как шаг интро: тот же экран, что вкладка «Настройки», плюс
-// кнопка, которая закрывает интро.
-function OnboardingSetup() {
-  return <SetupScreen onboarding />;
-}
-
 interface Props {
-  /** `Welcome` на свежей установке, `Tabs`, когда интро уже видели. */
+  /** Стартовый экран после загрузки профиля и проверки черновика тренировки. */
   initialRouteName: keyof RootStackParamList;
 }
 
@@ -28,7 +22,7 @@ export function RootNavigator({ initialRouteName }: Props) {
   return (
     <Stack.Navigator initialRouteName={initialRouteName} screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Welcome" component={WelcomeScreen} />
-      <Stack.Screen name="Setup" component={OnboardingSetup} />
+      <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="Tabs" component={TabNavigator} />
       <Stack.Screen name="ScanDevice" component={ScanDeviceScreen} options={{ presentation: 'modal' }} />
       {/* Идущая тренировка накрывает вкладки: уйти от неё жестом или вкладкой нельзя. */}

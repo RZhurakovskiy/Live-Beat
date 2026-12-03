@@ -19,9 +19,7 @@ export type TabParamList = {
  */
 export type RootStackParamList = {
   Welcome: undefined;
-  // Чек-лист настройки как шаг интро. Тот же экран служит и вкладкой «Настройки»,
-  // только без кнопки завершения.
-  Setup: undefined;
+  Profile: undefined;
   Tabs: NavigatorScreenParams<TabParamList> | undefined;
   ScanDevice: undefined;
   ActiveWorkout: undefined;

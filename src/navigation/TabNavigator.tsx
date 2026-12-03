@@ -8,12 +8,6 @@ import { TabParamList } from './types';
 
 const Tab = createBottomTabNavigator<TabParamList>();
 
-// Тот же экран, что шаг интро, но без кнопки завершения. Объявлен на уровне
-// модуля, чтобы переключение вкладок не монтировало его заново.
-function SettingsTab() {
-  return <SetupScreen />;
-}
-
 const ICONS: Record<keyof TabParamList, keyof typeof Ionicons.glyphMap> = {
   Workout: 'pulse',
   History: 'time-outline',
@@ -47,7 +41,7 @@ export function TabNavigator() {
     >
       <Tab.Screen name="Workout" component={HomeScreen} options={{ title: 'Тренировка' }} />
       <Tab.Screen name="History" component={HistoryScreen} options={{ title: 'История' }} />
-      <Tab.Screen name="Settings" component={SettingsTab} options={{ title: 'Настройки' }} />
+      <Tab.Screen name="Settings" component={SetupScreen} options={{ title: 'Настройки' }} />
     </Tab.Navigator>
   );
 }
