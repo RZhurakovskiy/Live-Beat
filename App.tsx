@@ -27,6 +27,7 @@ import type { RootStackParamList } from './src/navigation/types';
 import { useProfileStore } from './src/store/profileStore';
 import { useSessionStore } from './src/store/sessionStore';
 import { colors } from './src/theme';
+import type { WorkoutSession } from './src/types';
 
 // Прелоадер держится хотя бы столько, чтобы читаться как экран, а не как мелькание.
 const MIN_PRELOADER_MS = 1400;
@@ -46,7 +47,7 @@ export default function App() {
   const [ready, setReady] = useState(false);
   const [minTimePassed, setMinTimePassed] = useState(false);
   /** Маршрут определяется после загрузки профиля и черновика, до монтирования стека. */
-  const [initialRoute, setInitialRoute] = useState<keyof RootStackParamList>('Tabs');
+  const [launch, setLaunch] = useState<{ routeName: keyof RootStackParamList; session?: WorkoutSession }>({ routeName: 'Tabs' });
   const [fontsLoaded] = useFonts({
     Manrope_400Regular,
     Manrope_500Medium,
@@ -65,18 +66,20 @@ export default function App() {
           loadProfile().catch(() => {}),
           loadLastKnownDevice().catch(() => {}),
         ]);
-        await Promise.all([
+        const [, restored] = await Promise.all([
           recalculateStoredCaloriesOnce().catch(() => 0),
-          restoreWorkoutDraft().catch(() => {}),
+          restoreWorkoutDraft().catch(() => ({ kind: 'none' as const })),
         ]);
         const { profile, loaded } = useProfileStore.getState();
-        const { activeWorkout, pendingSession } = useSessionStore.getState();
-        setInitialRoute(resolveInitialRoute({
-          profileLoaded: loaded,
-          hasProfile: profile !== null,
-          seenWelcome: Boolean(seenWelcome),
-          hasWorkoutToRestore: activeWorkout !== null || pendingSession !== null,
-        }));
+        setLaunch({
+          routeName: resolveInitialRoute({
+            profileLoaded: loaded,
+            hasProfile: profile !== null,
+            seenWelcome: Boolean(seenWelcome),
+            workoutToRestore: restored.kind,
+          }),
+          session: restored.kind === 'finished' ? restored.session : undefined,
+        });
       })
       .catch(() => {})
       .finally(() => {
@@ -105,7 +108,7 @@ export default function App() {
     <SafeAreaProvider>
       <GestureHandlerRootView style={{ flex: 1 }}>
         <NavigationContainer theme={navigationTheme}>
-          <RootNavigator initialRouteName={initialRoute} />
+          <RootNavigator initialRouteName={launch.routeName} restoredSession={launch.session} />
         </NavigationContainer>
         <StatusBar style="light" />
       </GestureHandlerRootView>

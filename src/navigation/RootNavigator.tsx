@@ -8,6 +8,7 @@ import { SessionDetailsScreen } from '../screens/SessionDetailsScreen';
 import { StatsScreen } from '../screens/StatsScreen';
 import { WelcomeScreen } from '../screens/WelcomeScreen';
 import { WorkoutSummaryScreen } from '../screens/WorkoutSummaryScreen';
+import type { WorkoutSession } from '../types';
 import { TabNavigator } from './TabNavigator';
 import { RootStackParamList } from './types';
 
@@ -16,10 +17,11 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 interface Props {
   /** Стартовый экран после загрузки профиля и проверки черновика тренировки. */
   initialRouteName: keyof RootStackParamList;
+  restoredSession?: WorkoutSession;
 }
 
 /** Корневой стек: интро, вкладки и всё, что открывается поверх них. У всех экранов свои шапки. */
-export function RootNavigator({ initialRouteName }: Props) {
+export function RootNavigator({ initialRouteName, restoredSession }: Props) {
   return (
     <Stack.Navigator initialRouteName={initialRouteName} screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Welcome" component={WelcomeScreen} />
@@ -29,7 +31,12 @@ export function RootNavigator({ initialRouteName }: Props) {
       <Stack.Screen name="ScanDevice" component={ScanDeviceScreen} options={{ presentation: 'modal' }} />
       {/* Идущая тренировка накрывает вкладки: уйти от неё жестом или вкладкой нельзя. */}
       <Stack.Screen name="ActiveWorkout" component={ActiveWorkoutScreen} options={{ gestureEnabled: false }} />
-      <Stack.Screen name="WorkoutSummary" component={WorkoutSummaryScreen} options={{ gestureEnabled: false }} />
+      <Stack.Screen
+        name="WorkoutSummary"
+        component={WorkoutSummaryScreen}
+        initialParams={restoredSession ? { session: restoredSession } : undefined}
+        options={{ gestureEnabled: false }}
+      />
       <Stack.Screen name="SessionDetails" component={SessionDetailsScreen} />
       <Stack.Screen name="Stats" component={StatsScreen} />
       <Stack.Screen name="BleLog" component={BleLogScreen} />

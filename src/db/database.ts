@@ -137,6 +137,11 @@ export async function loadWorkoutDraft(): Promise<string | null> {
 /** Стирает черновик тренировки. */
 export async function clearWorkoutDraft(): Promise<void> {
   const db = await getDb();
+  await deleteDraft(db);
+}
+
+/** Удаляет черновик на переданном соединении, в том числе внутри транзакции. */
+async function deleteDraft(db: SQLite.SQLiteDatabase): Promise<void> {
   await db.runAsync('DELETE FROM workout_draft WHERE id = 1');
 }
 
@@ -232,7 +237,20 @@ export async function saveProfile(profile: UserProfile): Promise<void> {
 
 /** Сохраняет законченную тренировку. Пульс и маршрут лежат в колонках JSON-строками. */
 export async function insertSession(session: WorkoutSession): Promise<void> {
+  await writeSession(await getDb(), session);
+}
+
+/** Добавляет тренировку в историю и удаляет её черновик одной транзакцией. */
+export async function saveFinishedWorkout(session: WorkoutSession): Promise<void> {
   const db = await getDb();
+  await db.withExclusiveTransactionAsync(async (transaction) => {
+    await writeSession(transaction, session);
+    await deleteDraft(transaction);
+  });
+}
+
+/** Общая запись тренировки для импорта и обычного сохранения. */
+async function writeSession(db: SQLite.SQLiteDatabase, session: WorkoutSession): Promise<void> {
   await db.runAsync(
     `INSERT INTO sessions (id, mode, started_at, ended_at, duration_sec, avg_hr, max_hr, min_hr, distance_meters, avg_pace_sec_per_km, hr_samples, route, calories_kcal, pauses, recovery_from_bpm, recovery_to_bpm, interval_config)
      VALUES ($id, $mode, $startedAt, $endedAt, $durationSec, $avgHr, $maxHr, $minHr, $distanceMeters, $avgPaceSecPerKm, $hrSamples, $route, $caloriesKcal, $pauses, $recoveryFrom, $recoveryTo, $interval)`,

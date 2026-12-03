@@ -1,8 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ScrollView, StyleSheet, Text, Vibration, View } from 'react-native';
+import { Alert, ScrollView, StyleSheet, Text, Vibration, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { connectAndSubscribe } from '../ble/connectionManager';
 import { HeartRateChart } from '../components/HeartRateChart';
 import { HoldButton } from '../components/HoldButton';
 import { PauseOverlay } from '../components/PauseOverlay';
@@ -27,7 +28,7 @@ import { generateId } from '../utils/id';
 import { activityOf } from '../workout/activities';
 import { markDraftFinished } from '../workout/workoutDraft';
 import { buildWorkoutSession } from '../workout/workoutSession';
-import { endWorkoutService } from '../workout/workoutService';
+import { beginWorkoutService, endWorkoutService } from '../workout/workoutService';
 import { workoutElapsedMs, workoutElapsedSec } from '../workout/workoutTime';
 
 type Props = RootStackScreenProps<'ActiveWorkout'>;
@@ -76,6 +77,8 @@ const BANNERS: Record<
 export function ActiveWorkoutScreen({ navigation }: Props) {
   useKeepAwake();
   const workout = useSessionStore((s) => s.activeWorkout);
+  const startedAt = workout?.startedAt;
+  const sensorMode = workout?.sensorMode;
   const connectionStatus = useSessionStore((s) => s.connectionStatus);
   const sensorContact = useSessionStore((s) => s.sensorContact);
   const connectedDevice = useSessionStore((s) => s.connectedDevice);
@@ -87,6 +90,15 @@ export function ActiveWorkoutScreen({ navigation }: Props) {
   const planned = usePlannedRouteStore((s) => s.route);
   const loadPlanned = usePlannedRouteStore((s) => s.load);
   const plannedLoaded = usePlannedRouteStore((s) => s.loaded);
+
+  useEffect(() => {
+    if (startedAt === undefined) return;
+    void beginWorkoutService();
+    const { connectionStatus: status, lastKnownDevice } = useSessionStore.getState();
+    if (sensorMode === 'withSensor' && status === 'disconnected' && lastKnownDevice) {
+      void connectAndSubscribe(lastKnownDevice.id, lastKnownDevice.name).catch(() => {});
+    }
+  }, [startedAt, sensorMode]);
 
   // Тренировку могли восстановить после выгрузки, минуя экран режима: тогда маршрут из
   // базы ещё не прочитан.
@@ -203,20 +215,19 @@ export function ActiveWorkoutScreen({ navigation }: Props) {
           : null;
 
   const handleFinish = async () => {
+    if (finishing) return;
     setFinishing(true);
     try {
-      if (hasGps) await stopOutdoorTracking();
-
       const endedAt = Date.now();
       const session = buildWorkoutSession(generateId(), workout, profile, endedAt);
 
-      // Здесь тренировка в базу НЕ пишется: это происходит, когда её подтвердят на
-      // экране итогов. До тех пор черновик с пометкой «закончена» единственная копия,
-      // поэтому его надо записать до того, как тренировка очистится из стора.
-      await markDraftFinished(endedAt);
+      await markDraftFinished(workout, session.id, endedAt);
+      if (hasGps) await stopOutdoorTracking().catch(() => {});
       endWorkout();
       await endWorkoutService();
       navigation.replace('WorkoutSummary', { session });
+    } catch {
+      Alert.alert('Не удалось открыть итоги', 'Тренировка остаётся на паузе. Попробуйте завершить её ещё раз.');
     } finally {
       setFinishing(false);
     }

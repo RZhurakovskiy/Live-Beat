@@ -1,24 +1,27 @@
 import { AppState } from 'react-native';
-import { clearWorkoutDraft, loadWorkoutDraft, saveWorkoutDraft } from '../db/database';
-import { startOutdoorTracking } from '../location/backgroundLocation';
+import { clearWorkoutDraft, loadWorkoutDraft, saveFinishedWorkout, saveWorkoutDraft } from '../db/database';
+import { startOutdoorTracking, stopOutdoorTracking } from '../location/backgroundLocation';
 import { useProfileStore } from '../store/profileStore';
 import { ActiveWorkout, useSessionStore } from '../store/sessionStore';
+import type { WorkoutSession } from '../types';
 import { generateId } from '../utils/id';
 import { decodeWorkoutDraft, encodeWorkoutDraft, WorkoutDraft } from './workoutDraftCodec';
 import { activityOf } from './activities';
 import { buildWorkoutSession } from './workoutSession';
 
-// Черновик идущей тренировки в базе: он переживает выгрузку приложения посреди
-// тренировки. Сам формат и его проверка в workoutDraftCodec.ts.
-
 const SAVE_INTERVAL_MS = 10000;
 
 let lastSavedAt = 0;
-let saving = false;
 let started = false;
-// Ставится, когда тренировка закончена и в черновике лежит её итоговая копия. Не
-// даёт автосохранению перезаписать или стереть его, пока открыт экран итогов.
 let finalized = false;
+let lastWrite = Promise.resolve();
+
+/** Записывает состояния по порядку, включая паузу и итог поверх предыдущего автосохранения. */
+function enqueueDraftWrite(write: () => Promise<void>): Promise<void> {
+  const next = lastWrite.then(write);
+  lastWrite = next.catch(() => {});
+  return next;
+}
 
 /** Идущая тренировка в формате черновика. */
 function toDraft(workout: ActiveWorkout): WorkoutDraft {
@@ -38,30 +41,18 @@ function toDraft(workout: ActiveWorkout): WorkoutDraft {
   };
 }
 
-/** Пишет черновик прямо сейчас, если тренировка идёт и предыдущая запись уже закончилась. */
-async function saveNow(): Promise<void> {
+/** Ставит актуальный снимок тренировки в очередь автосохранения. */
+function saveNow(): void {
   const workout = useSessionStore.getState().activeWorkout;
-  if (!workout || saving || finalized) return;
-  saving = true;
+  if (!workout || finalized) return;
+  const draft = encodeWorkoutDraft(toDraft(workout));
   lastSavedAt = Date.now();
-  try {
-    await saveWorkoutDraft(encodeWorkoutDraft(toDraft(workout)));
-    // Тренировку закончили или отбросили, пока шла эта запись: не оставляем
-    // черновик, который вернул бы уже сохранённую тренировку.
-    if (!finalized && useSessionStore.getState().activeWorkout?.startedAt !== workout.startedAt) {
-      await clearWorkoutDraft();
-    }
-  } catch {
-    // неудачная запись повторится при следующем изменении
-  } finally {
-    saving = false;
-  }
+  void enqueueDraftWrite(() => saveWorkoutDraft(draft)).catch(() => { lastSavedAt = 0; });
 }
 
 /**
- * Держит копию идущей тренировки в базе с отставанием не больше ~10 с и пишет её
- * сразу, когда приложение уходит в фон: именно тогда Android скорее всего его
- * выгрузит. Вызывается один раз при старте приложения.
+ * Пишет черновик при старте, смене состояния паузы и уходе в фон. Во время записи
+ * сохраняет новые показания примерно раз в десять секунд.
  */
 export function startWorkoutDraftAutosave(): void {
   if (started) return;
@@ -72,11 +63,13 @@ export function startWorkoutDraftAutosave(): void {
     if (!workout || workout === previous.activeWorkout) return;
     const isNew = !previous.activeWorkout || previous.activeWorkout.startedAt !== workout.startedAt;
     if (isNew) finalized = false;
-    if (isNew || Date.now() - lastSavedAt >= SAVE_INTERVAL_MS) void saveNow();
+    if (isNew || workout.pausedAt !== previous.activeWorkout?.pausedAt || Date.now() - lastSavedAt >= SAVE_INTERVAL_MS) {
+      saveNow();
+    }
   });
 
   AppState.addEventListener('change', (next) => {
-    if (next !== 'active') void saveNow();
+    if (next !== 'active') saveNow();
   });
 }
 
@@ -85,20 +78,22 @@ export function startWorkoutDraftAutosave(): void {
  * отбрасывают её на экране итогов), поэтому до тех пор черновик остаётся
  * единственной копией.
  */
-export async function markDraftFinished(finishedAt: number): Promise<void> {
-  const workout = useSessionStore.getState().activeWorkout;
-  if (!workout) return;
+export async function markDraftFinished(workout: ActiveWorkout, sessionId: string, finishedAt: number): Promise<void> {
   finalized = true;
-  await saveWorkoutDraft(
-    encodeWorkoutDraft({ ...toDraft(workout), status: 'finished', finishedAt }),
-  ).catch(() => {});
+  const draft = encodeWorkoutDraft({ ...toDraft(workout), status: 'finished', finishedAt, sessionId });
+  try {
+    await enqueueDraftWrite(() => saveWorkoutDraft(draft));
+  } catch (error) {
+    finalized = false;
+    throw error;
+  }
 }
 
 /**
  * Что нашлось при старте: ничего, недоконченная тренировка (`active`) или
  * законченная, но ещё не сохранённая (`finished`).
  */
-export type DraftRestore = { kind: 'none' } | { kind: 'active' } | { kind: 'finished' };
+export type DraftRestore = { kind: 'none' } | { kind: 'active' } | { kind: 'finished'; session: WorkoutSession };
 
 /**
  * При старте приложения возвращает тренировку, посреди которой приложение
@@ -106,7 +101,7 @@ export type DraftRestore = { kind: 'none' } | { kind: 'active' } | { kind: 'fini
  * экране итогов. Уличной тренировке заново запускает запись маршрута.
  */
 export async function restoreWorkoutDraft(): Promise<DraftRestore> {
-  if (useSessionStore.getState().activeWorkout) return { kind: 'none' };
+  if (useSessionStore.getState().activeWorkout) return { kind: 'active' };
   const json = await loadWorkoutDraft().catch(() => null);
   if (!json) return { kind: 'none' };
 
@@ -119,13 +114,14 @@ export async function restoreWorkoutDraft(): Promise<DraftRestore> {
   if (draft.status === 'finished' && draft.finishedAt !== null) {
     finalized = true;
     const session = buildWorkoutSession(
-      generateId(),
+      draft.sessionId ?? generateId(),
       draft,
       useProfileStore.getState().profile,
       draft.finishedAt,
     );
-    useSessionStore.getState().setPendingSession(session);
-    return { kind: 'finished' };
+    useSessionStore.getState().setSensorMode(draft.sensorMode);
+    if (activityOf(draft.mode).hasGps) void stopOutdoorTracking().catch(() => {});
+    return { kind: 'finished', session };
   }
 
   useSessionStore.getState().restoreWorkout(draft);
@@ -133,8 +129,14 @@ export async function restoreWorkoutDraft(): Promise<DraftRestore> {
   return { kind: 'active' };
 }
 
-/** Стирает черновик. Вызывается с экрана итогов, когда тренировку сохранили или отбросили. */
-export function discardWorkoutDraft(): Promise<void> {
+/** Сохраняет итоги и освобождает черновик после последней записи в очереди. */
+export async function saveWorkoutToHistory(session: WorkoutSession): Promise<void> {
+  await enqueueDraftWrite(() => saveFinishedWorkout(session));
   finalized = false;
-  return clearWorkoutDraft().catch(() => {});
+}
+
+/** Удаляет черновик, когда пользователь подтверждает отказ от сохранения. */
+export async function discardWorkoutDraft(): Promise<void> {
+  await enqueueDraftWrite(clearWorkoutDraft);
+  finalized = false;
 }

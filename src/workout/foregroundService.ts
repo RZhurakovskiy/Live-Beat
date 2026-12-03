@@ -1,4 +1,6 @@
 import notifee, { AndroidImportance, AuthorizationStatus } from '@notifee/react-native';
+import { Platform } from 'react-native';
+import { checkBlePermissions } from '../ble/heartRate';
 
 // Foreground-сервис тренировки на Notifee: постоянное уведомление, которое держит
 // процесс приложения живым, пока идёт тренировка.
@@ -47,10 +49,12 @@ export async function checkNotificationPermission(): Promise<boolean> {
 }
 
 /**
- * Показывает или обновляет уведомление тренировки. Режим с ремнём запускает
- * сервис подключённого устройства, а запись GPS обслуживает модуль геолокации.
+ * Показывает или обновляет уведомление тренировки. На Android 14 и новее
+ * доступ к Bluetooth проверяется перед запуском сервиса подключённого устройства.
  */
 export async function updateWorkoutNotification(title: string, body: string, keepSensorConnected: boolean): Promise<void> {
+  const needsBlePermission = keepSensorConnected && Platform.OS === 'android' && Platform.Version >= 34;
+  const asForegroundService = keepSensorConnected && (!needsBlePermission || await checkBlePermissions());
   await ensureChannel();
   await notifee.displayNotification({
     id: NOTIFICATION_ID,
@@ -58,7 +62,7 @@ export async function updateWorkoutNotification(title: string, body: string, kee
     body,
     android: {
       channelId: CHANNEL_ID,
-      asForegroundService: keepSensorConnected,
+      asForegroundService,
       ongoing: true,
       onlyAlertOnce: true,
       color: '#FF3B5C',

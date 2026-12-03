@@ -4,7 +4,7 @@ const freshLaunch = {
   profileLoaded: true,
   hasProfile: false,
   seenWelcome: false,
-  hasWorkoutToRestore: false,
+  workoutToRestore: 'none' as const,
 };
 
 describe('resolveInitialRoute', () => {
@@ -20,9 +20,13 @@ describe('resolveInitialRoute', () => {
     expect(resolveInitialRoute({ ...freshLaunch, hasProfile: true, seenWelcome: true })).toBe('SensorMode');
   });
 
-  it('lets the workout tab restore existing work before offering a new sensor choice', () => {
-    expect(resolveInitialRoute({ ...freshLaunch, hasProfile: true, hasWorkoutToRestore: true })).toBe('Tabs');
-    expect(resolveInitialRoute({ ...freshLaunch, hasWorkoutToRestore: true })).toBe('Tabs');
+  it('opens the active workout directly when a draft exists', () => {
+    expect(resolveInitialRoute({ ...freshLaunch, hasProfile: true, workoutToRestore: 'active' })).toBe('ActiveWorkout');
+    expect(resolveInitialRoute({ ...freshLaunch, workoutToRestore: 'active' })).toBe('ActiveWorkout');
+  });
+
+  it('opens unsaved results before the regular sensor choice', () => {
+    expect(resolveInitialRoute({ ...freshLaunch, hasProfile: true, workoutToRestore: 'finished' })).toBe('WorkoutSummary');
   });
 
   it('uses the normal tabs if the profile could not be read', () => {

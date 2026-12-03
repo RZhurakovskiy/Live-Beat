@@ -1,9 +1,8 @@
 import { useFocusEffect } from '@react-navigation/native';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { BLUETOOTH_OFF_FOOTER } from '../ble/bluetoothState';
-import { connectAndSubscribe } from '../ble/connectionManager';
 import { subscribeBluetoothReadiness } from '../ble/heartRate';
 import { BottomCta } from '../components/BottomCta';
 import { ActivityGrid } from '../components/ActivityGrid';
@@ -28,7 +27,6 @@ import { colors, fonts, spacing } from '../theme';
 import { IntervalSettings, WorkoutMode } from '../types';
 import { isValidConfig, presetConfig } from '../utils/intervals';
 import { activityOf } from '../workout/activities';
-import { beginWorkoutService } from '../workout/workoutService';
 
 type Props = TabScreenProps<'Workout'>;
 
@@ -39,9 +37,7 @@ const OUTDOOR_FOOTER: Record<LocationReadiness, { text: string; tone: 'ok' | 'wa
 };
 
 /**
- * Вкладка «Тренировка»: выбор режима, целевая зона и старт. Без подключённого
- * датчика старт недоступен; строка внизу ведёт к подключению. После выгрузки
- * приложения возвращает на недоконченную тренировку или на её итоги.
+ * Вкладка «Тренировка»: выбор вида, целевая зона при подключённом датчике и старт.
  */
 export function HomeScreen({ navigation }: Props) {
   // useState: всё это видно на экране (выбранный режим, зона, загрузка на кнопке,
@@ -58,7 +54,6 @@ export function HomeScreen({ navigation }: Props) {
   const connectedDevice = useSessionStore((s) => s.connectedDevice);
   const batteryPercent = useSessionStore((s) => s.batteryPercent);
   const lastKnownDevice = useSessionStore((s) => s.lastKnownDevice);
-  const hasActiveWorkout = useSessionStore((s) => s.activeWorkout !== null);
   const startWorkout = useSessionStore((s) => s.startWorkout);
 
   const isConnected = connectionStatus === 'connected';
@@ -70,11 +65,6 @@ export function HomeScreen({ navigation }: Props) {
     if (withoutSensor) return;
     return subscribeBluetoothReadiness((readiness) => setBluetoothOff(readiness === 'off'));
   }, [withoutSensor]);
-
-  // useRef, а не useState: одноразовый предохранитель «уже пробовали подключиться».
-  // На экране он не виден. Состояние дало бы лишнюю перерисовку, а попав в
-  // зависимости эффекта, перезапускало бы его от собственной записи.
-  const attemptedAutoReconnect = useRef(false);
 
   useFocusEffect(
     useCallback(() => {
@@ -94,30 +84,6 @@ export function HomeScreen({ navigation }: Props) {
       };
     }, []),
   );
-
-  /** Возвращаем связь с известным ремнём, когда уже начатая тренировка восстановилась. */
-  useEffect(() => {
-    if (!hasActiveWorkout || withoutSensor || attemptedAutoReconnect.current) return;
-    if (connectionStatus === 'disconnected' && lastKnownDevice) {
-      attemptedAutoReconnect.current = true;
-      connectAndSubscribe(lastKnownDevice.id, lastKnownDevice.name).catch(() => {});
-    }
-  }, [hasActiveWorkout, withoutSensor, connectionStatus, lastKnownDevice]);
-
-  /** Открывает экран записи для новой или восстановленной тренировки. */
-  useEffect(() => {
-    if (!hasActiveWorkout) return;
-    void beginWorkoutService();
-    navigation.navigate('ActiveWorkout');
-  }, [hasActiveWorkout, navigation]);
-
-  // Приложение выгрузили, пока были открыты итоги: тренировка закончена, но не
-  // сохранена. Возвращаем тот экран, а не теряем её молча.
-  const pendingSession = useSessionStore((s) => s.pendingSession);
-  useEffect(() => {
-    if (!pendingSession) return;
-    navigation.navigate('WorkoutSummary', { session: pendingSession });
-  }, [pendingSession, navigation]);
 
   /** Подключение с вкладки использует тот же экран разрешений и поиска. */
   const handleSensorTap = () => navigation.navigate('ScanDevice', { source: 'workout' });
@@ -161,6 +127,7 @@ export function HomeScreen({ navigation }: Props) {
         await startOutdoorTracking();
       }
       startWorkout(mode, targetZoneRange, activity.timer === 'interval' ? intervalConfig : null);
+      navigation.navigate('ActiveWorkout');
     } finally {
       setStarting(false);
     }

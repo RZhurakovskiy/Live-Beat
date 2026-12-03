@@ -8,12 +8,14 @@ interface LaunchState {
   profileLoaded: boolean;
   hasProfile: boolean;
   seenWelcome: boolean;
-  hasWorkoutToRestore: boolean;
+  workoutToRestore: 'none' | 'active' | 'finished';
 }
 
 /** Выбирает экран запуска с учётом профиля, приветствия и незавершённой тренировки. */
-export function resolveInitialRoute({ profileLoaded, hasProfile, seenWelcome, hasWorkoutToRestore }: LaunchState) {
-  if (!profileLoaded || hasWorkoutToRestore) return 'Tabs';
+export function resolveInitialRoute({ profileLoaded, hasProfile, seenWelcome, workoutToRestore }: LaunchState) {
+  if (workoutToRestore === 'active') return 'ActiveWorkout';
+  if (workoutToRestore === 'finished') return 'WorkoutSummary';
+  if (!profileLoaded) return 'Tabs';
   if (hasProfile) return 'SensorMode';
   return seenWelcome ? 'Profile' : 'Welcome';
 }

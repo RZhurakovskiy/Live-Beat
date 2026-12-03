@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { getKnownDevice } from '../db/database';
-import { HrSample, IntervalSettings, PauseInterval, RoutePoint, SensorMode, WorkoutMode, WorkoutSession } from '../types';
+import { HrSample, IntervalSettings, PauseInterval, RoutePoint, SensorMode, WorkoutMode } from '../types';
 import type { RestTimer } from '../utils/intervals';
 import { bpmBefore, probeAccepts, RecoveryProbe } from '../utils/recovery';
 import { pausesUntil, resumedFrom } from '../workout/workoutTime';
@@ -70,12 +70,6 @@ interface SessionState {
    */
   batteryPercent: number | null;
   /**
-   * Законченная тренировка, которая ждёт на экране итогов, сохранят её или
-   * отбросят. Заполняется, только когда приложение перезапустилось в этом
-   * состоянии: в обычном потоке сессия едет параметром навигации.
-   */
-  pendingSession: WorkoutSession | null;
-  /**
    * Замер пульса восстановления. Начинается с паузой (нагрузка кончилась), сбрасывается,
    * если тренировку продолжили, и переживает «Завершить»: экран итогов дожидается конца
    * минуты и кладёт результат в сессию. См. utils/recovery.ts.
@@ -102,7 +96,6 @@ interface SessionState {
   clearCurrentBpm: () => void;
   appendRoutePoint: (point: RoutePoint) => void;
   endWorkout: () => ActiveWorkout | null;
-  setPendingSession: (session: WorkoutSession | null) => void;
   clearRecoveryProbe: () => void;
 }
 
@@ -119,7 +112,6 @@ export const useSessionStore = create<SessionState>((set, get) => ({
   activeWorkout: null,
   liveBpm: null,
   batteryPercent: null,
-  pendingSession: null,
   recoveryProbe: null,
 
   setSensorMode: (sensorMode) => set({ sensorMode }),
@@ -246,6 +238,5 @@ export const useSessionStore = create<SessionState>((set, get) => ({
     return workout;
   },
 
-  setPendingSession: (session) => set({ pendingSession: session }),
   clearRecoveryProbe: () => set({ recoveryProbe: null }),
 }));

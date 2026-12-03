@@ -12,7 +12,6 @@ import { ScreenTitle } from '../components/ScreenTitle';
 import { SessionZonesCard } from '../components/SessionZonesCard';
 import { SplitsCard } from '../components/SplitsCard';
 import { StatTile } from '../components/StatTile';
-import { insertSession } from '../db/database';
 import { RootStackScreenProps } from '../navigation/types';
 import { useSessionStore } from '../store/sessionStore';
 import { colors, fonts, radii, spacing } from '../theme';
@@ -21,7 +20,7 @@ import { describeConfig, workBands } from '../utils/intervals';
 import { recoveryState } from '../utils/recovery';
 import { refreshWeekWidget } from '../widget/widgetTaskHandler';
 import { activityOf } from '../workout/activities';
-import { discardWorkoutDraft } from '../workout/workoutDraft';
+import { discardWorkoutDraft, saveWorkoutToHistory } from '../workout/workoutDraft';
 import { useProfileStore } from '../store/profileStore';
 import { activeFromTotal, formatKcal } from '../utils/calories';
 
@@ -45,7 +44,6 @@ export function WorkoutSummaryScreen({ route, navigation }: Props) {
   const hasGps = activity.hasGps;
   const hasHr = session.avgHr > 0;
   const hasCalories = session.caloriesKcal !== undefined;
-  const setPendingSession = useSessionStore((s) => s.setPendingSession);
   const probe = useSessionStore((s) => s.recoveryProbe);
   const clearRecoveryProbe = useSessionStore((s) => s.clearRecoveryProbe);
   // useState: пока сохраняем или отбрасываем, кнопки показывают загрузку.
@@ -65,25 +63,27 @@ export function WorkoutSummaryScreen({ route, navigation }: Props) {
   }, [measuring]);
 
   const leave = () => {
-    setPendingSession(null);
     clearRecoveryProbe();
     navigation.reset({ index: 0, routes: [{ name: 'Tabs' }] });
   };
 
   const handleSave = async () => {
+    if (busy) return;
     setBusy(true);
     try {
       // Пульс восстановления попадает в сессию, только если минута уже прошла.
-      await insertSession(recovery?.state === 'done' ? { ...session, recovery: recovery.recovery } : session);
-      await discardWorkoutDraft();
+      await saveWorkoutToHistory(recovery?.state === 'done' ? { ...session, recovery: recovery.recovery } : session);
       refreshWeekWidget();
       leave();
+    } catch {
+      Alert.alert('Не удалось сохранить тренировку', 'Итоги остались в приложении. Попробуйте сохранить ещё раз.');
     } finally {
       setBusy(false);
     }
   };
 
   const handleDiscard = () => {
+    if (busy) return;
     Alert.alert(
       'Отбросить тренировку?',
       'Она не попадёт в историю. Отменить это действие нельзя.',
@@ -97,6 +97,8 @@ export function WorkoutSummaryScreen({ route, navigation }: Props) {
             try {
               await discardWorkoutDraft();
               leave();
+            } catch {
+              Alert.alert('Не удалось отбросить тренировку', 'Попробуйте ещё раз.');
             } finally {
               setBusy(false);
             }
