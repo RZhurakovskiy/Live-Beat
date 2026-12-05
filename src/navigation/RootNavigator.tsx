@@ -5,6 +5,7 @@ import { ProfileScreen } from '../screens/ProfileScreen';
 import { ScanDeviceScreen } from '../screens/ScanDeviceScreen';
 import { SensorModeScreen } from '../screens/SensorModeScreen';
 import { SessionDetailsScreen } from '../screens/SessionDetailsScreen';
+import { SetupScreen } from '../screens/SetupScreen';
 import { StatsScreen } from '../screens/StatsScreen';
 import { WelcomeScreen } from '../screens/WelcomeScreen';
 import { WorkoutSummaryScreen } from '../screens/WorkoutSummaryScreen';
@@ -27,6 +28,9 @@ export function RootNavigator({ initialRouteName, restoredSession }: Props) {
       <Stack.Screen name="Welcome" component={WelcomeScreen} />
       <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="SensorMode" component={SensorModeScreen} />
+      <Stack.Screen name="Setup">
+        {({ navigation }) => <SetupScreen onBack={navigation.goBack} />}
+      </Stack.Screen>
       <Stack.Screen name="Tabs" component={TabNavigator} />
       <Stack.Screen name="ScanDevice" component={ScanDeviceScreen} options={{ presentation: 'modal' }} />
       {/* Идущая тренировка накрывает вкладки: уйти от неё жестом или вкладкой нельзя. */}

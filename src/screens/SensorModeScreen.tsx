@@ -1,6 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { appVersion } from '../appInfo';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { ScreenTitle } from '../components/ScreenTitle';
 import type { RootStackScreenProps } from '../navigation/types';
@@ -42,6 +43,19 @@ export function SensorModeScreen({ navigation }: RootStackScreenProps<'SensorMod
       <ScreenHeader dotColor={colors.green} />
       <ScrollView contentContainerStyle={styles.content}>
         <ScreenTitle title="Как будем тренироваться?" />
+        <View style={styles.screenActions}>
+          <Text style={styles.version}>Версия {appVersion}</Text>
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Настройки"
+            style={styles.settingsButton}
+            activeOpacity={0.75}
+            onPress={() => navigation.navigate('Setup')}
+          >
+            <Ionicons accessible={false} name="settings-outline" size={18} color={colors.textPrimary} />
+            <Text style={styles.settingsLabel}>Настройки</Text>
+          </TouchableOpacity>
+        </View>
         {OPTIONS.map(({ mode, title, description, icon }) => (
           <TouchableOpacity
             key={mode}
@@ -78,6 +92,35 @@ const styles = StyleSheet.create({
     gap: spacing.md,
     paddingTop: spacing.lg,
     paddingBottom: spacing.xl,
+  },
+  screenActions: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  version: {
+    flexShrink: 1,
+    color: colors.textSecondary,
+    fontFamily: fonts.regular,
+    fontSize: 14,
+  },
+  settingsButton: {
+    minHeight: 44,
+    maxWidth: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    borderRadius: radii.button,
+    backgroundColor: colors.surface,
+  },
+  settingsLabel: {
+    flexShrink: 1,
+    color: colors.textPrimary,
+    fontFamily: fonts.semibold,
+    fontSize: 14,
   },
   option: {
     minHeight: 88,

@@ -19,6 +19,7 @@ import {
   requestEnableBluetooth,
   subscribeBluetoothReadiness,
 } from '../ble/heartRate';
+import { AboutAppSection } from '../components/AboutAppSection';
 import { GoalsSection } from '../components/GoalsSection';
 import { HistoryDataSection } from '../components/HistoryDataSection';
 import { ProfileForm } from '../components/ProfileForm';
@@ -114,8 +115,12 @@ const PERMISSIONS: PermissionRow[] = [
   },
 ];
 
+interface Props {
+  onBack?: () => void;
+}
+
 /** Настройки профиля, разрешений, датчика и истории. */
-export function SetupScreen() {
+export function SetupScreen({ onBack }: Props) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const connectedDevice = useSessionStore((s) => s.connectedDevice);
   const liveBpm = useSessionStore((s) => s.liveBpm);
@@ -187,13 +192,19 @@ export function SetupScreen() {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScreenHeader dotColor={colors.green} />
+      <View style={styles.header}>
+        {onBack ? (
+          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Назад" style={styles.backButton} onPress={onBack}>
+            <Ionicons accessible={false} name="chevron-back" size={26} color={colors.textPrimary} />
+          </TouchableOpacity>
+        ) : null}
+        <View style={styles.headerContent}>
+          <ScreenHeader dotColor={colors.green} />
+        </View>
+      </View>
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <ScreenTitle
-          title="Настройка"
-          subtitle="Все данные сохраняются и обрабатываются исключительно локально на вашем смартфоне."
-        />
+        <ScreenTitle title="Настройка" />
 
         <ProfileForm />
 
@@ -292,6 +303,8 @@ export function SetupScreen() {
         <GoalsSection />
 
         <HistoryDataSection />
+
+        <AboutAppSection />
       </ScrollView>
     </SafeAreaView>
   );
@@ -304,6 +317,20 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
     paddingBottom: spacing.lg,
+  },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  headerContent: {
+    flex: 1,
+  },
+  backButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   content: {
     gap: spacing.lg,
