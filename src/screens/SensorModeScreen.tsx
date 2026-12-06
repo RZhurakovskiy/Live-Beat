@@ -43,7 +43,7 @@ export function SensorModeScreen({ navigation }: RootStackScreenProps<'SensorMod
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScreenHeader dotColor={colors.green} />
+      <ScreenHeader />
       <ScrollView contentContainerStyle={styles.content}>
         <ScreenTitle title="Как будем тренироваться?" />
         <View style={styles.screenActions}>

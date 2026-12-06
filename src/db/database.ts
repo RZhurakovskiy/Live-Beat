@@ -1,6 +1,7 @@
 import * as SQLite from 'expo-sqlite';
 import { UserProfile, WorkoutSession, WorkoutSessionSummary } from '../types';
 import { computeWorkoutCalories } from '../utils/calories';
+import { ACTIVE_PROFILE_FLAG, DEFAULT_PROFILE_NAME, migrateToProfiles, PROFILE_COLORS, SqlDb } from './profileMigration';
 
 // Всё хранение приложения: SQLite-база на устройстве. Имя pulse.db осталось от
 // прежнего названия приложения и не меняется намеренно: иначе на уже установленных
@@ -96,6 +97,8 @@ export async function initDatabase(): Promise<void> {
       // колонка уже есть
     }
   }
+  // Несколько профилей: таблица profiles, sessions.profile_id и перенос прежнего профиля.
+  await migrateToProfiles(db as unknown as SqlDb);
 }
 
 /** Значение флага приложения (например, «интро пройдено») или `null`, если его нет. */
@@ -197,7 +200,18 @@ export async function saveDeviceModel(deviceId: string, model: string): Promise<
   await db.runAsync('UPDATE known_device SET model_name = ? WHERE id = 1 AND device_id = ?', [model, deviceId]);
 }
 
-/** Профиль пользователя или `null`, если его ещё не заполняли. */
+/** Идентификатор активного профиля или `null`, если профилей ещё нет. */
+export async function getActiveProfileId(): Promise<number | null> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ id: number }>(
+    `SELECT p.id FROM profiles p
+     WHERE p.id = (SELECT CAST(value AS INTEGER) FROM app_flags WHERE key = ?)`,
+    [ACTIVE_PROFILE_FLAG],
+  );
+  return row?.id ?? null;
+}
+
+/** Профиль активного пользователя или `null`, если его ещё не заполняли. */
 export async function getProfile(): Promise<UserProfile | null> {
   const db = await getDb();
   const row = await db.getFirstAsync<{
@@ -206,7 +220,11 @@ export async function getProfile(): Promise<UserProfile | null> {
     age: number;
     gender: string;
     max_hr: number | null;
-  }>('SELECT weight_kg, height_cm, age, gender, max_hr FROM profile WHERE id = 1');
+  }>(
+    `SELECT weight_kg, height_cm, age, gender, max_hr FROM profiles
+     WHERE id = (SELECT CAST(value AS INTEGER) FROM app_flags WHERE key = ?)`,
+    [ACTIVE_PROFILE_FLAG],
+  );
   if (!row) return null;
   return {
     weightKg: row.weight_kg,
@@ -217,22 +235,45 @@ export async function getProfile(): Promise<UserProfile | null> {
   };
 }
 
-/** Сохраняет профиль пользователя. Профиль один, id всегда 1. */
+/**
+ * Сохраняет параметры активного профиля. Если профилей ещё нет (первый запуск), создаёт
+ * первый и делает его активным.
+ */
 export async function saveProfile(profile: UserProfile): Promise<void> {
   const db = await getDb();
-  await db.runAsync(
-    `INSERT INTO profile (id, weight_kg, height_cm, age, gender, max_hr)
-     VALUES (1, $weightKg, $heightCm, $age, $gender, $maxHr)
-     ON CONFLICT(id) DO UPDATE SET
-       weight_kg = $weightKg, height_cm = $heightCm, age = $age, gender = $gender, max_hr = $maxHr`,
+  const activeId = await getActiveProfileId();
+  if (activeId !== null) {
+    await db.runAsync(
+      `UPDATE profiles SET weight_kg = $weightKg, height_cm = $heightCm, age = $age, gender = $gender, max_hr = $maxHr
+       WHERE id = $id`,
+      {
+        $id: activeId,
+        $weightKg: profile.weightKg,
+        $heightCm: profile.heightCm ?? null,
+        $age: profile.age,
+        $gender: profile.gender,
+        $maxHr: profile.maxHrBpm ?? null,
+      },
+    );
+    return;
+  }
+  const inserted = await db.runAsync(
+    `INSERT INTO profiles (name, weight_kg, height_cm, age, gender, max_hr, color, sort_order, created_at)
+     VALUES ($name, $weightKg, $heightCm, $age, $gender, $maxHr, $color, 0, $now)`,
     {
+      $name: DEFAULT_PROFILE_NAME,
       $weightKg: profile.weightKg,
       $heightCm: profile.heightCm ?? null,
       $age: profile.age,
       $gender: profile.gender,
       $maxHr: profile.maxHrBpm ?? null,
+      $color: PROFILE_COLORS[0],
+      $now: Date.now(),
     },
   );
+  await setFlag(ACTIVE_PROFILE_FLAG, String(inserted.lastInsertRowId));
+  // Тренировки без владельца (профиль был сброшен, а история осталась) достаются первому профилю.
+  await db.runAsync('UPDATE sessions SET profile_id = ? WHERE profile_id IS NULL', [inserted.lastInsertRowId]);
 }
 
 /** Сохраняет законченную тренировку. Пульс и маршрут лежат в колонках JSON-строками. */
@@ -252,8 +293,9 @@ export async function saveFinishedWorkout(session: WorkoutSession): Promise<void
 /** Общая запись тренировки для импорта и обычного сохранения. */
 async function writeSession(db: SQLite.SQLiteDatabase, session: WorkoutSession): Promise<void> {
   await db.runAsync(
-    `INSERT INTO sessions (id, mode, started_at, ended_at, duration_sec, avg_hr, max_hr, min_hr, distance_meters, avg_pace_sec_per_km, hr_samples, route, calories_kcal, pauses, recovery_from_bpm, recovery_to_bpm, interval_config)
-     VALUES ($id, $mode, $startedAt, $endedAt, $durationSec, $avgHr, $maxHr, $minHr, $distanceMeters, $avgPaceSecPerKm, $hrSamples, $route, $caloriesKcal, $pauses, $recoveryFrom, $recoveryTo, $interval)`,
+    `INSERT INTO sessions (id, mode, started_at, ended_at, duration_sec, avg_hr, max_hr, min_hr, distance_meters, avg_pace_sec_per_km, hr_samples, route, calories_kcal, pauses, recovery_from_bpm, recovery_to_bpm, interval_config, profile_id)
+     VALUES ($id, $mode, $startedAt, $endedAt, $durationSec, $avgHr, $maxHr, $minHr, $distanceMeters, $avgPaceSecPerKm, $hrSamples, $route, $caloriesKcal, $pauses, $recoveryFrom, $recoveryTo, $interval,
+       (SELECT CAST(value AS INTEGER) FROM app_flags WHERE key = '${ACTIVE_PROFILE_FLAG}'))`,
     {
       $id: session.id,
       $mode: session.mode,

@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
 import { fonts } from '../theme';
+import { BrandLogo } from './BrandLogo';
 
 // Первый кадр продублирован в assets/src/splash-ring.svg, это нативный сплэш.
 // Поменял размеры или цвета здесь, поправь SVG и прогони assets/src/rasterize.js,
@@ -110,10 +111,7 @@ export function Preloader({ fontsReady }: Props) {
       </View>
 
       <View style={styles.brand}>
-        <View style={styles.brandRow}>
-          <View style={styles.dot} />
-          <Text style={[styles.brandName, fontsReady && { fontFamily: fonts.extrabold }]}>LIVEBEAT</Text>
-        </View>
+        <BrandLogo size={18} />
         <Text style={[styles.tagline, fontsReady && { fontFamily: fonts.bold }]}>ATHLETIC ENGINE</Text>
       </View>
     </View>
@@ -139,23 +137,6 @@ const useStyles = createThemedStyles((colors) => StyleSheet.create({
     bottom: 56,
     alignItems: 'center',
     gap: 6,
-  },
-  brandRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-  },
-  dot: {
-    width: 7,
-    height: 7,
-    borderRadius: 4,
-    backgroundColor: colors.green,
-  },
-  brandName: {
-    color: colors.textPrimary,
-    fontSize: 18,
-    fontWeight: '800',
-    letterSpacing: 1,
   },
   tagline: {
     color: colors.accentEnd,

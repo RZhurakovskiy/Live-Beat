@@ -1,4 +1,5 @@
-import { FlexWidget, TextWidget } from 'react-native-android-widget';
+import { FlexWidget, SvgWidget, TextWidget } from 'react-native-android-widget';
+import { brandMarkSvg } from '../components/BrandLogo';
 import { formatTotalTime } from '../utils/format';
 import { WeekSummary } from '../utils/weekSummary';
 
@@ -6,6 +7,7 @@ import { WeekSummary } from '../utils/weekSummary';
 // литералы `#rrggbb`, а сам виджет рисует не React Native, а система.
 const BG = '#141517';
 const ACCENT = '#FF8A3D';
+const ACCENT_END = '#FF3B5C';
 const TEXT = '#F4F5F6';
 const MUTED = '#9B9BA3';
 
@@ -46,7 +48,11 @@ export function WeekWidget({ week }: Props) {
       }}
     >
       <FlexWidget style={{ flexDirection: 'row', justifyContent: 'space-between', width: 'match_parent' }}>
-        <TextWidget text="● LIVEBEAT" style={{ fontSize: 11, color: ACCENT, fontWeight: '700' }} />
+        <FlexWidget style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <SvgWidget svg={brandMarkSvg(18, ACCENT, ACCENT_END)} style={{ height: 18, width: 18 }} />
+          <TextWidget text="  LIVE" style={{ fontSize: 11, color: ACCENT, fontWeight: '700' }} />
+          <TextWidget text="BEAT" style={{ fontSize: 11, color: TEXT, fontWeight: '700' }} />
+        </FlexWidget>
         <TextWidget text="Эта неделя" style={{ fontSize: 11, color: MUTED }} />
       </FlexWidget>
       <FlexWidget style={{ flexDirection: 'row', width: 'match_parent' }}>

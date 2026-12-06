@@ -205,7 +205,7 @@ export function WelcomeScreen({ navigation }: Props) {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScreenHeader dotColor={colors.green} />
+      <ScreenHeader />
 
       <FlatList
         ref={listRef}

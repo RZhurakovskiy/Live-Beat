@@ -203,7 +203,7 @@ export function SetupScreen({ onBack }: Props) {
           </TouchableOpacity>
         ) : null}
         <View style={styles.headerContent}>
-          <ScreenHeader dotColor={colors.green} />
+          <ScreenHeader />
         </View>
       </View>
 

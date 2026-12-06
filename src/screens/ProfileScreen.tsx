@@ -13,7 +13,7 @@ export function ProfileScreen({ navigation }: RootStackScreenProps<'Profile'>) {
   const styles = useStyles();
   return (
     <SafeAreaView style={styles.safe}>
-      <ScreenHeader dotColor={colors.green} />
+      <ScreenHeader />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <ScreenTitle title="Ваш профиль" subtitle="Данные профиля хранятся на этом телефоне." />
         <ProfileForm onComplete={() => navigation.replace('SensorMode')} />

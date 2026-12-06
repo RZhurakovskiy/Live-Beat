@@ -3,6 +3,7 @@ import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
 import { fonts, spacing } from '../theme';
+import { BrandLogo } from './BrandLogo';
 import { WorkoutSession } from '../types';
 import { downsample, projectRoute, sparkline, toPath } from '../utils/routeShape';
 import { buildShareCard } from '../workout/shareCard';
@@ -51,10 +52,7 @@ export function ShareCard({ session, maxHr }: Props) {
     // collapsable={false}: иначе Android может схлопнуть этот вид, и снимать будет нечего.
     <View style={styles.card} collapsable={false}>
       <View style={styles.head}>
-        <View style={styles.brand}>
-          <View style={styles.dot} />
-          <Text style={styles.brandText}>LIVEBEAT</Text>
-        </View>
+        <BrandLogo />
         <Text style={styles.date}>{card.dateText}</Text>
       </View>
 
@@ -120,24 +118,6 @@ const useStyles = createThemedStyles((colors) => StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-  },
-  brand: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-  },
-  dot: {
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: colors.accentStart,
-  },
-  brandText: {
-    color: colors.textPrimary,
-    fontFamily: fonts.extrabold,
-    fontSize: 13,
-    fontWeight: '800',
-    letterSpacing: 1,
   },
   date: {
     color: colors.textMuted,

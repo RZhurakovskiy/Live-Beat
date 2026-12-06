@@ -217,7 +217,7 @@ export function ScanDeviceScreen({ navigation, route }: Props) {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScreenHeader dotColor={colors.green} badge={BADGE[phase].label} badgeTone={BADGE[phase].tone} />
+      <ScreenHeader badge={BADGE[phase].label} badgeTone={BADGE[phase].tone} />
 
       <View style={styles.titleWrap}>
         <ScreenTitle title={phase === 'reconnecting' ? 'Подключение датчика' : 'Поиск датчика'} subtitle={SUBTITLE[phase]} />
