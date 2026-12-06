@@ -78,3 +78,48 @@ it('queues pause, resume and finish behind an in-flight autosave in that order',
     { status: 'finished', sessionId: 'original-workout', sensorMode: 'withoutSensor' },
   ]);
 });
+
+const profileRecord = (id: number, name: string) => ({
+  id, name, color: '#FF8A3D', sortOrder: id, weightKg: 60, age: 30, gender: 'female' as const,
+});
+
+it('switches to the profile that owns the draft before restoring the workout', async () => {
+  const { db, draft } = modules();
+  const { useProfileStore } = require('../store/profileStore') as typeof import('../store/profileStore');
+  const switchProfile = jest.fn().mockResolvedValue(undefined);
+  useProfileStore.setState({ profiles: [profileRecord(3, 'А'), profileRecord(4, 'Б')], activeId: 3, switchProfile });
+  db.loadWorkoutDraft.mockResolvedValue(JSON.stringify({ mode: 'outdoor', startedAt: START, profileId: 4 }));
+
+  await draft.restoreWorkoutDraft();
+  expect(switchProfile).toHaveBeenCalledWith(4);
+});
+
+it('does not switch when the owner is already selected, gone, or unknown', async () => {
+  const { db, draft } = modules();
+  const { useProfileStore } = require('../store/profileStore') as typeof import('../store/profileStore');
+  const switchProfile = jest.fn().mockResolvedValue(undefined);
+  useProfileStore.setState({ profiles: [profileRecord(3, 'А')], activeId: 3, switchProfile });
+
+  for (const profileId of [3, 9, undefined]) {
+    db.loadWorkoutDraft.mockResolvedValue(JSON.stringify({ mode: 'outdoor', startedAt: START, profileId }));
+    await draft.restoreWorkoutDraft();
+    useSessionStoreReset();
+  }
+  expect(switchProfile).not.toHaveBeenCalled();
+
+  function useSessionStoreReset() {
+    const { useSessionStore } = require('../store/sessionStore') as typeof import('../store/sessionStore');
+    useSessionStore.setState({ activeWorkout: null });
+  }
+});
+
+it('stores the selected profile in the draft it writes', async () => {
+  const { db, draft, useSessionStore } = modules();
+  const { useProfileStore } = require('../store/profileStore') as typeof import('../store/profileStore');
+  useProfileStore.setState({ profiles: [profileRecord(4, 'Б')], activeId: 4 });
+  db.saveWorkoutDraft.mockResolvedValue(undefined);
+  draft.startWorkoutDraftAutosave();
+  useSessionStore.getState().startWorkout('treadmill', null);
+  await Promise.resolve();
+  expect(JSON.parse(db.saveWorkoutDraft.mock.calls[0][0])).toMatchObject({ profileId: 4 });
+});

@@ -52,9 +52,8 @@ export function ScreenHeader({ badge, badgeTone = 'neutral', badgeDot = false, h
       <View style={styles.right}>
         {right}
         {active ? (
-          <View accessible accessibilityLabel={`Профиль: ${active.name}`} style={styles.profile}>
-            <View style={[styles.profileDot, { backgroundColor: active.color }]} />
-            <Text style={styles.profileName} numberOfLines={1}>{active.name}</Text>
+          <View accessible accessibilityLabel={`Профиль: ${active.name}`} style={[styles.profile, { backgroundColor: active.color }]}>
+            <Text style={styles.profileInitial}>{active.name.trim().charAt(0).toUpperCase()}</Text>
           </View>
         ) : null}
         {badge ? <StatusBadge label={badge} tone={badgeTone} dot={badgeDot} /> : null}
@@ -73,16 +72,13 @@ const useStyles = createThemedStyles((colors) => StyleSheet.create({
   },
   left: { flexDirection: 'row', alignItems: 'center' },
   right: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
+  /** Компактный аватар активного профиля: цвет и первая буква, как в списке профилей. */
   profile: {
-    flexDirection: 'row',
+    width: 30,
+    height: 30,
     alignItems: 'center',
-    gap: 6,
-    maxWidth: 140,
-    paddingHorizontal: spacing.sm + 2,
-    paddingVertical: 5,
-    backgroundColor: colors.surface,
-    borderRadius: radii.pill,
+    justifyContent: 'center',
+    borderRadius: 15,
   },
-  profileDot: { width: 8, height: 8, borderRadius: 4 },
-  profileName: { color: colors.textPrimary, fontFamily: fonts.semibold, fontSize: 12, flexShrink: 1 },
+  profileInitial: { color: '#0A0A0B', fontFamily: fonts.bold, fontSize: 14, lineHeight: 18 },
 }));

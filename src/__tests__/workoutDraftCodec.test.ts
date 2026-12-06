@@ -156,3 +156,19 @@ describe('interval timer in the draft', () => {
     expect(decodeWorkoutDraft(json, NOW)!.interval).toBeNull();
   });
 });
+
+describe('profile owner of the draft', () => {
+  it('keeps the profile the workout was started under', () => {
+    const owned: WorkoutDraft = { ...draft, profileId: 4 };
+    expect(decodeWorkoutDraft(encodeWorkoutDraft(owned), NOW)).toEqual(owned);
+  });
+
+  it('reads a draft written before profiles as having no owner', () => {
+    expect(decodeWorkoutDraft(encodeWorkoutDraft(draft), NOW)?.profileId).toBeUndefined();
+  });
+
+  it('ignores a non-numeric owner', () => {
+    const json = JSON.stringify({ ...draft, profileId: 'x' });
+    expect(decodeWorkoutDraft(json, NOW)?.profileId).toBeUndefined();
+  });
+});

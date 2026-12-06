@@ -25,6 +25,7 @@ function enqueueDraftWrite(write: () => Promise<void>): Promise<void> {
 
 /** Идущая тренировка в формате черновика. */
 function toDraft(workout: ActiveWorkout): WorkoutDraft {
+  const profileId = useProfileStore.getState().activeId;
   return {
     mode: workout.mode,
     sensorMode: workout.sensorMode,
@@ -38,6 +39,7 @@ function toDraft(workout: ActiveWorkout): WorkoutDraft {
     interval: workout.interval,
     status: 'active',
     finishedAt: null,
+    ...(profileId !== null ? { profileId } : {}),
   };
 }
 
@@ -109,6 +111,17 @@ export async function restoreWorkoutDraft(): Promise<DraftRestore> {
   if (!draft) {
     await clearWorkoutDraft().catch(() => {});
     return { kind: 'none' };
+  }
+
+  // Черновик принадлежит профилю, под которым шла тренировка: выбираем его до сборки итогов,
+  // чтобы зоны, калории и запись в историю были у владельца.
+  const profileState = useProfileStore.getState();
+  if (
+    draft.profileId !== undefined &&
+    draft.profileId !== profileState.activeId &&
+    profileState.profiles.some((p) => p.id === draft.profileId)
+  ) {
+    await profileState.switchProfile(draft.profileId).catch(() => {});
   }
 
   if (draft.status === 'finished' && draft.finishedAt !== null) {

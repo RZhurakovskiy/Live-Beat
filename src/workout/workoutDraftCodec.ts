@@ -41,6 +41,12 @@ export interface WorkoutDraft {
   finishedAt: number | null;
   /** Идентификатор сессии, который сохраняется при повторном открытии итогов. */
   sessionId?: string;
+  /**
+   * Профиль, под которым идёт тренировка. При восстановлении выбирается он, а не тот, что
+   * был выбран последним: иначе тренировка уйдёт в историю не тому человеку. В черновиках
+   * без поля берётся выбранный профиль.
+   */
+  profileId?: number;
 }
 
 /** Черновик старше этого считается мусором, а не тренировкой, которую надо продолжить. */
@@ -110,6 +116,7 @@ export function decodeWorkoutDraft(json: string, now: number): WorkoutDraft | nu
     interval,
     status,
     finishedAt: status === 'finished' ? finishedAt : null,
+    ...(isNumber(d.profileId) ? { profileId: d.profileId } : {}),
     ...(status === 'finished' && typeof d.sessionId === 'string' && d.sessionId ? { sessionId: d.sessionId } : {}),
   };
 }
