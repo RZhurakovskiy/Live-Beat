@@ -114,7 +114,7 @@ export function WorkoutSummaryScreen({ route, navigation }: Props) {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <ScreenHeader badge="ТРЕНИРОВКА ЗАВЕРШЕНА" />
+      <ScreenHeader hideBack badge="ТРЕНИРОВКА ЗАВЕРШЕНА" />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <ScreenTitle title="Отличная работа!" />

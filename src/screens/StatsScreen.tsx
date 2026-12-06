@@ -10,6 +10,7 @@ import { SectionCard } from '../components/SectionCard';
 import { StatTile } from '../components/StatTile';
 import { WeeklyBars } from '../components/WeeklyBars';
 import { ZoneTimeRow } from '../components/ZoneTimeRow';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { listSessionsSince, listSessionSummaries } from '../db/database';
 import { RootStackScreenProps } from '../navigation/types';
 import { useProfileStore } from '../store/profileStore';
@@ -68,11 +69,7 @@ export function StatsScreen({ navigation }: Props) {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="chevron-back" size={26} color={colors.textPrimary} />
-        </TouchableOpacity>
-      </View>
+      <ScreenHeader />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <ScreenTitle title="Статистика" subtitle="Как меняются объём и форма от недели к неделе." />

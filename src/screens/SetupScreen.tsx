@@ -119,12 +119,8 @@ const PERMISSIONS: PermissionRow[] = [
   },
 ];
 
-interface Props {
-  onBack?: () => void;
-}
-
 /** Настройки профиля, разрешений, датчика и истории. */
-export function SetupScreen({ onBack }: Props) {
+export function SetupScreen() {
   const { colors } = useTheme();
   const styles = useStyles();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -199,16 +195,7 @@ export function SetupScreen({ onBack }: Props) {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        {onBack ? (
-          <TouchableOpacity accessibilityRole="button" accessibilityLabel="Назад" style={styles.backButton} onPress={onBack}>
-            <Ionicons accessible={false} name="chevron-back" size={26} color={colors.textPrimary} />
-          </TouchableOpacity>
-        ) : null}
-        <View style={styles.headerContent}>
-          <ScreenHeader />
-        </View>
-      </View>
+      <ScreenHeader />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <ScreenTitle title="Настройка" />

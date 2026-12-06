@@ -1,6 +1,5 @@
 import { createThemedStyles, useTheme } from '../themeContext';
-import { Ionicons } from '@expo/vector-icons';
-import { ScrollView, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProfileForm } from '../components/ProfileForm';
 import { ScreenHeader } from '../components/ScreenHeader';
@@ -18,22 +17,8 @@ export function ProfileScreen({ navigation, route }: RootStackScreenProps<'Profi
   const styles = useStyles();
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        {isNew ? (
-          <TouchableOpacity
-            accessibilityRole="button"
-            accessibilityLabel="Назад"
-            style={styles.backButton}
-            onPress={navigation.goBack}
-          >
-            <Ionicons accessible={false} name="chevron-back" size={26} color={colors.textPrimary} />
-          </TouchableOpacity>
-        ) : null}
-        <View style={styles.headerContent}>
-          {/* Метка активного профиля здесь только сбивала бы: форма пустая и создаёт другого человека. */}
-          <ScreenHeader hideProfile />
-        </View>
-      </View>
+      {/* Метка активного профиля здесь только сбивала бы: форма пустая и создаёт другого человека. */}
+      <ScreenHeader hideProfile />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <ScreenTitle
           title={isNew ? 'Новый профиль' : 'Ваш профиль'}
@@ -55,9 +40,6 @@ const useStyles = createThemedStyles((colors) => StyleSheet.create({
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.lg,
   },
-  header: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  headerContent: { flex: 1 },
-  backButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   content: {
     gap: spacing.lg,
     paddingTop: spacing.lg,

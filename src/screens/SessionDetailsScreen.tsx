@@ -13,6 +13,7 @@ import { HeartRateChart } from '../components/HeartRateChart';
 import { RecoveryCard } from '../components/RecoveryCard';
 import { RouteMap } from '../components/RouteMap';
 import { ScreenTitle } from '../components/ScreenTitle';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { SessionZonesCard } from '../components/SessionZonesCard';
 import { SHARE_CARD_HEIGHT, SHARE_CARD_WIDTH, ShareCard } from '../components/ShareCard';
 import { SplitsCard } from '../components/SplitsCard';
@@ -126,12 +127,8 @@ export function SessionDetailsScreen({ route, navigation }: Props) {
 
   return (
     <SafeAreaView style={styles.safe}>
-      {/* Экран открывается из истории, а не вкладкой, поэтому кнопка «назад» здесь нужна:
-          на вкладках её роль играет таб-бар, а отсюда без неё не уйти. */}
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="chevron-back" size={26} color={colors.textPrimary} />
-        </TouchableOpacity>
+      <ScreenHeader
+        right={
         <View style={styles.headerActions}>
           <TouchableOpacity onPress={handleShareCard} accessibilityLabel="Поделиться карточкой тренировки">
             <Ionicons name="image-outline" size={22} color={colors.textSecondary} />
@@ -145,7 +142,8 @@ export function SessionDetailsScreen({ route, navigation }: Props) {
             <Ionicons name="trash-outline" size={22} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>
-      </View>
+        }
+      />
 
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <ScreenTitle

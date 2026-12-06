@@ -252,7 +252,7 @@ export function ActiveWorkoutScreen({ navigation }: Props) {
       {banner && <StateBanner {...BANNERS[banner]} />}
 
       <View style={styles.body}>
-        <ScreenHeader badge={gpsBadge?.label} badgeTone={gpsBadge?.tone} badgeDot={!!gpsBadge} />
+        <ScreenHeader hideBack badge={gpsBadge?.label} badgeTone={gpsBadge?.tone} badgeDot={!!gpsBadge} />
 
         <ScrollView
           contentContainerStyle={[styles.content, !withSensor && !hasGps && styles.indoorContent]}

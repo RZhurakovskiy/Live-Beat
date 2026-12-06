@@ -38,7 +38,8 @@ export function ChooseProfileScreen({ navigation }: RootStackScreenProps<'Choose
         await switchProfile(profile.id);
         refreshWeekWidget();
       }
-      navigation.replace('SensorMode');
+      // navigate, а не replace: с выбора режима можно вернуться и выбрать другого.
+      navigation.navigate('SensorMode');
     } finally {
       setBusy(false);
     }

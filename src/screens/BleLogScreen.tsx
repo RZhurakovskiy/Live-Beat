@@ -11,6 +11,7 @@ import {
   getBleLogEntries,
   subscribeBleLog,
 } from '../ble/bleLog';
+import { ScreenHeader } from '../components/ScreenHeader';
 import { RootStackParamList } from '../navigation/types';
 import { fonts, radii, spacing } from '../theme';
 import type { ThemeColors } from '../theme';
@@ -47,11 +48,8 @@ export function BleLogScreen({ navigation }: Props) {
 
   return (
     <SafeAreaView style={styles.safe}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()}>
-          <Ionicons name="chevron-back" size={26} color={colors.textPrimary} />
-        </TouchableOpacity>
-        <Text style={styles.title}>Журнал датчика</Text>
+      <ScreenHeader
+        right={
         <View style={styles.headerActions}>
           <TouchableOpacity onPress={share} accessibilityLabel="Поделиться журналом">
             <Ionicons name="share-outline" size={22} color={colors.textSecondary} />
@@ -60,7 +58,9 @@ export function BleLogScreen({ navigation }: Props) {
             <Ionicons name="trash-outline" size={22} color={colors.textSecondary} />
           </TouchableOpacity>
         </View>
-      </View>
+        }
+      />
+      <Text style={styles.title}>Журнал датчика</Text>
 
       <Text style={styles.hint}>
         Журнал подключения к датчику. «connecting» / «failed» - попытки соединения,

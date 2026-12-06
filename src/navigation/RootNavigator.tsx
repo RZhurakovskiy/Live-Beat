@@ -30,9 +30,7 @@ export function RootNavigator({ initialRouteName, restoredSession }: Props) {
       <Stack.Screen name="Profile" component={ProfileScreen} />
       <Stack.Screen name="ChooseProfile" component={ChooseProfileScreen} />
       <Stack.Screen name="SensorMode" component={SensorModeScreen} />
-      <Stack.Screen name="Setup">
-        {({ navigation }) => <SetupScreen onBack={navigation.goBack} />}
-      </Stack.Screen>
+      <Stack.Screen name="Setup" component={SetupScreen} />
       <Stack.Screen name="Tabs" component={TabNavigator} />
       <Stack.Screen name="ScanDevice" component={ScanDeviceScreen} options={{ presentation: 'modal' }} />
       {/* Идущая тренировка накрывает вкладки: уйти от неё жестом или вкладкой нельзя. */}
