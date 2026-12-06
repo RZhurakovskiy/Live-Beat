@@ -24,6 +24,8 @@ import { AboutAppSection } from '../components/AboutAppSection';
 import { GoalsSection } from '../components/GoalsSection';
 import { HistoryDataSection } from '../components/HistoryDataSection';
 import { ProfileForm } from '../components/ProfileForm';
+import { ProfilesSection } from '../components/ProfilesSection';
+import { useProfileStore } from '../store/profileStore';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { ScreenTitle } from '../components/ScreenTitle';
 import { SectionCard } from '../components/SectionCard';
@@ -128,6 +130,7 @@ export function SetupScreen({ onBack }: Props) {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const connectedDevice = useSessionStore((s) => s.connectedDevice);
   const liveBpm = useSessionStore((s) => s.liveBpm);
+  const activeProfileId = useProfileStore((s) => s.activeId);
 
   // useState: статусы рисуются в строках разрешений и решают, что делает кнопка.
   const [permissions, setPermissions] = useState<Record<PermissionKey, PermissionState>>({
@@ -212,7 +215,9 @@ export function SetupScreen({ onBack }: Props) {
 
         <ThemeSection />
 
-        <ProfileForm />
+        <ProfilesSection />
+
+        <ProfileForm key={activeProfileId ?? 'none'} />
 
         <SectionCard
           label="2. РАЗРЕШЕНИЯ СИСТЕМЫ"

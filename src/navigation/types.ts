@@ -19,8 +19,8 @@ export type TabParamList = {
  */
 export type RootStackParamList = {
   Welcome: undefined;
-  /** Без параметров: первый профиль после приветствия. `new`: ещё один профиль из выбора «Кто тренируется?». */
-  Profile: { mode?: 'new' } | undefined;
+  /** Без параметров: первый профиль после приветствия. `new`: ещё один профиль из выбора «Кто тренируется?» или из настроек (`from: 'setup'`, после сохранения возврат назад). */
+  Profile: { mode?: 'new'; from?: 'setup' } | undefined;
   ChooseProfile: undefined;
   SensorMode: undefined;
   Setup: undefined;

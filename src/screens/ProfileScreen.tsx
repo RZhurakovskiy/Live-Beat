@@ -23,7 +23,10 @@ export function ProfileScreen({ navigation, route }: RootStackScreenProps<'Profi
           title={isNew ? 'Новый профиль' : 'Ваш профиль'}
           subtitle="Данные профиля хранятся на этом телефоне."
         />
-        <ProfileForm createNew={isNew} onComplete={() => navigation.replace('SensorMode')} />
+        <ProfileForm
+          createNew={isNew}
+          onComplete={() => (route.params?.from === 'setup' ? navigation.goBack() : navigation.replace('SensorMode'))}
+        />
       </ScrollView>
     </SafeAreaView>
   );

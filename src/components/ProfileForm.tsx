@@ -5,7 +5,7 @@ import { Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'r
 import { nextProfileColor } from '../db/profileMigration';
 import { useProfileStore } from '../store/profileStore';
 import { fonts, radii, spacing } from '../theme';
-import { isValidHeightCm, type Gender, type UserProfile } from '../types';
+import { isValidHeightCm, type Gender, type ProfileRecord, type UserProfile } from '../types';
 import { estimateMaxHr, isValidMaxHr, MAX_MAX_HR, MIN_MAX_HR } from '../utils/heartRateZones';
 import { GradientButton } from './GradientButton';
 import { SectionCard } from './SectionCard';
@@ -32,9 +32,9 @@ interface Props {
 const MAX_NAME_LENGTH = 20;
 
 /** Заполняет поля из локального профиля, включая профили предыдущих версий. */
-function draftFromProfile(profile: UserProfile | null): Draft {
+function draftFromProfile(profile: (UserProfile & Partial<Pick<ProfileRecord, 'name'>>) | null): Draft {
   return {
-    name: '',
+    name: profile?.name ?? '',
     weight: profile ? String(profile.weightKg) : '',
     height: profile?.heightCm === undefined ? '' : String(profile.heightCm),
     age: profile ? String(profile.age) : '',
@@ -48,7 +48,8 @@ export function ProfileForm({ onComplete, createNew = false }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
   const onboarding = onComplete !== undefined;
-  const profile = useProfileStore((state) => state.profile);
+  const activeProfile = useProfileStore((state) => state.profile);
+  const activeId = useProfileStore((state) => state.activeId);
   const profiles = useProfileStore((state) => state.profiles);
   const updateProfile = useProfileStore((state) => state.updateProfile);
   const createProfile = useProfileStore((state) => state.createProfile);
@@ -57,6 +58,8 @@ export function ProfileForm({ onComplete, createNew = false }: Props) {
   /** Профиль, уже созданный этой формой: повторное нажатие после сбоя правит его, а не плодит копии. */
   const createdId = useRef<number | null>(null);
   /** Черновик хранит ввод сразу и обновляет видимые значения полей. */
+  const activeRecord = profiles.find((p) => p.id === activeId) ?? null;
+  const profile = activeRecord ?? activeProfile;
   const [draft, setDraft] = useState<Draft>(() => draftFromProfile(createNew ? null : profile));
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
@@ -72,7 +75,7 @@ export function ProfileForm({ onComplete, createNew = false }: Props) {
     profileLoaded.current = true;
     const stored = draftFromProfile(profile);
     setDraft((current) => ({
-      name: current.name,
+      name: current.name || stored.name,
       weight: current.weight || stored.weight,
       height: current.height || stored.height,
       age: current.age || stored.age,
@@ -83,8 +86,9 @@ export function ProfileForm({ onComplete, createNew = false }: Props) {
 
   const gender = draft.gender ?? (onboarding ? null : 'male');
   const name = draft.name.trim();
-  const nameTaken = profiles.some((p) => p.id !== createdId.current && p.name.toLowerCase() === name.toLowerCase());
-  const nameError = !onboarding ? undefined : name === '' ? 'Введите имя.' : nameTaken ? 'Такое имя уже есть.' : undefined;
+  const ownId = onboarding ? createdId.current : activeId;
+  const nameTaken = profiles.some((p) => p.id !== ownId && p.name.toLowerCase() === name.toLowerCase());
+  const nameError = name === '' ? 'Введите имя.' : nameTaken ? 'Такое имя уже есть.' : undefined;
   const weight = Number(draft.weight.trim().replace(',', '.'));
   const height = Number(draft.height.trim().replace(',', '.'));
   const age = Number(draft.age);
@@ -120,7 +124,8 @@ export function ProfileForm({ onComplete, createNew = false }: Props) {
         ...(isValidMaxHr(maxHr) ? { maxHrBpm: maxHr } : {}),
       };
       if (!onboarding) {
-        await updateProfile(params);
+        if (activeRecord) await updateProfileById({ ...activeRecord, ...params, name });
+        else await updateProfile(params);
       } else if (createdId.current !== null) {
         const existing = useProfileStore.getState().profiles.find((p) => p.id === createdId.current);
         if (existing) await updateProfileById({ ...existing, ...params, name });
@@ -174,7 +179,7 @@ export function ProfileForm({ onComplete, createNew = false }: Props) {
     const { label, placeholder, keyboardType } = FIELDS[field];
     const optional = field === 'maxHr';
     const sideBySide = field === 'weight' || field === 'height';
-    const touched = submitted || (!onboarding && draft[field].trim() !== '');
+    const touched = submitted || (!onboarding && (field === 'name' || draft[field].trim() !== ''));
     const error = touched ? errors[field] : undefined;
     let hint = error;
     if (optional && !error) {
@@ -219,7 +224,7 @@ export function ProfileForm({ onComplete, createNew = false }: Props) {
         label={onboarding ? undefined : '1. ЛИЧНЫЙ ПРОФИЛЬ'}
         variant={!onboarding && profile && readyToSave ? 'complete' : 'plain'}
       >
-        {onboarding ? renderField('name') : null}
+        {renderField('name')}
         <View style={styles.row}>
           {renderField('weight')}
           {renderField('height')}

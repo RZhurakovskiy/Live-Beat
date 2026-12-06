@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import {
   createProfile as dbCreateProfile,
   deleteProfileRecord,
+  resetLastProfile,
   getActiveProfileId,
   listProfiles,
   NewProfile,
@@ -32,6 +33,8 @@ interface ProfileState {
   switchProfile: (id: number) => Promise<void>;
   /** Удаляет профиль; тренировки удаляются или передаются профилю `moveSessionsTo`. */
   deleteProfile: (id: number, moveSessionsTo?: number) => Promise<void>;
+  /** Сбрасывает последний профиль: после этого в приложении нет ни одного. */
+  resetProfile: () => Promise<void>;
 }
 
 /** Записи идут по очереди, если поля в настройках сохраняются одно за другим. */
@@ -97,6 +100,12 @@ export const useProfileStore = create<ProfileState>((set) => {
     deleteProfile: (id, moveSessionsTo) =>
       enqueue(async () => {
         await deleteProfileRecord(id, moveSessionsTo);
+        await reload();
+      }),
+
+    resetProfile: () =>
+      enqueue(async () => {
+        await resetLastProfile();
         await reload();
       }),
   };

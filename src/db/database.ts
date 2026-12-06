@@ -2,6 +2,7 @@ import * as SQLite from 'expo-sqlite';
 import { ProfileRecord, UserProfile, WorkoutSession, WorkoutSessionSummary } from '../types';
 import { computeWorkoutCalories } from '../utils/calories';
 import { ACTIVE_PROFILE_FLAG, DEFAULT_PROFILE_NAME, MAX_PROFILES, migrateToProfiles, PROFILE_COLORS, SqlDb } from './profileMigration';
+import { deleteProfileData, resetLastProfileData } from './profileOps';
 
 // Всё хранение приложения: SQLite-база на устройстве. Имя pulse.db осталось от
 // прежнего названия приложения и не меняется намеренно: иначе на уже установленных
@@ -378,25 +379,25 @@ export async function setActiveProfileId(id: number): Promise<void> {
 export async function deleteProfileRecord(id: number, moveSessionsTo?: number): Promise<void> {
   const db = await getDb();
   await db.withExclusiveTransactionAsync(async (tx) => {
-    const rows = await tx.getAllAsync<{ id: number }>('SELECT id FROM profiles ORDER BY sort_order, id');
-    if (!rows.some((r) => r.id === id)) return;
-    if (rows.length <= 1) throw new Error('Последний профиль удалить нельзя');
-    const rest = rows.filter((r) => r.id !== id);
-    if (moveSessionsTo !== undefined) {
-      if (!rest.some((r) => r.id === moveSessionsTo)) throw new Error('Профиль для передачи тренировок не найден');
-      await tx.runAsync('UPDATE sessions SET profile_id = ? WHERE profile_id = ?', [moveSessionsTo, id]);
-    } else {
-      await tx.runAsync('DELETE FROM sessions WHERE profile_id = ?', [id]);
-    }
-    await tx.runAsync('DELETE FROM app_flags WHERE key LIKE ?', [`%:${id}`]);
-    await tx.runAsync('DELETE FROM profiles WHERE id = ?', [id]);
-    const active = await tx.getFirstAsync<{ value: string }>('SELECT value FROM app_flags WHERE key = ?', [
-      ACTIVE_PROFILE_FLAG,
-    ]);
-    if (Number(active?.value) === id) {
-      await tx.runAsync('UPDATE app_flags SET value = ? WHERE key = ?', [String(rest[0].id), ACTIVE_PROFILE_FLAG]);
-    }
+    await deleteProfileData(tx as unknown as SqlDb, id, moveSessionsTo);
   });
+}
+
+/** Сбрасывает последний профиль: тренировки остаются без владельца, активного профиля нет. */
+export async function resetLastProfile(): Promise<void> {
+  const db = await getDb();
+  await db.withExclusiveTransactionAsync(async (tx) => {
+    await resetLastProfileData(tx as unknown as SqlDb);
+  });
+}
+
+/** Сколько тренировок записано под профилем. */
+export async function countProfileSessions(profileId: number): Promise<number> {
+  const db = await getDb();
+  const row = await db.getFirstAsync<{ n: number }>('SELECT COUNT(*) AS n FROM sessions WHERE profile_id = ?', [
+    profileId,
+  ]);
+  return row?.n ?? 0;
 }
 
 /** Сохраняет законченную тренировку. Пульс и маршрут лежат в колонках JSON-строками. */
