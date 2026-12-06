@@ -11,6 +11,7 @@ import { useProfileStore } from '../store/profileStore';
 import { useSessionStore } from '../store/sessionStore';
 import { fonts, radii, spacing } from '../theme';
 import { createThemedStyles, useTheme } from '../themeContext';
+import { refreshWeekWidget } from '../widget/widgetTaskHandler';
 import type { ProfileRecord } from '../types';
 import { SectionCard } from './SectionCard';
 
@@ -51,6 +52,7 @@ export function ProfilesSection() {
     }
     try {
       await switchProfile(profile.id);
+      refreshWeekWidget();
     } catch (error) {
       fail(error);
     }
@@ -76,6 +78,7 @@ export function ProfilesSection() {
     if (!current) return;
     try {
       await deleteProfile(current.profile.id, moveTo);
+      refreshWeekWidget();
     } catch (error) {
       fail(error);
     }
@@ -98,6 +101,7 @@ export function ProfilesSection() {
           onPress: async () => {
             try {
               await resetProfile();
+              refreshWeekWidget();
               await setFlag(ONBOARDING_DONE_FLAG, '');
               navigation.reset({ index: 0, routes: [{ name: 'Welcome' }] });
             } catch (error) {
@@ -167,7 +171,14 @@ export function ProfilesSection() {
         </TouchableOpacity>
       ) : null}
 
-      <Modal transparent animationType="fade" visible={request !== null} onRequestClose={() => setRequest(null)}>
+      <Modal
+        transparent
+        statusBarTranslucent
+        navigationBarTranslucent
+        animationType="fade"
+        visible={request !== null}
+        onRequestClose={() => setRequest(null)}
+      >
         <Pressable style={styles.backdrop} onPress={() => setRequest(null)}>
           <Pressable style={styles.dialog} onPress={() => {}}>
             <Text style={styles.dialogTitle}>Удалить профиль «{request?.profile.name}»?</Text>
@@ -223,7 +234,7 @@ const useStyles = createThemedStyles((colors) => StyleSheet.create({
   addLabel: { color: colors.accentStart, fontFamily: fonts.bold, fontSize: 14 },
   reset: { alignItems: 'center', paddingVertical: spacing.md },
   resetLabel: { color: colors.danger, fontFamily: fonts.semibold, fontSize: 14 },
-  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.6)', justifyContent: 'center', padding: spacing.lg },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.72)', justifyContent: 'center', padding: spacing.lg },
   dialog: { backgroundColor: colors.surface, borderRadius: radii.md, padding: spacing.lg, gap: spacing.sm },
   dialogTitle: { color: colors.textPrimary, fontFamily: fonts.bold, fontSize: 18 },
   dialogText: { color: colors.textSecondary, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },

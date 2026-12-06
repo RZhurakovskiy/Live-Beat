@@ -23,7 +23,7 @@ import {
   formatSpeed,
   startOfWeekMs,
 } from '../utils/format';
-import { decodeGoals, GOALS_FLAG, goalProgress, NO_GOALS, WeeklyGoals } from '../utils/goals';
+import { decodeGoals, goalsFlagKey, goalProgress, NO_GOALS, WeeklyGoals } from '../utils/goals';
 import { profileMaxHr } from '../utils/heartRateZones';
 import { weekSummary } from '../utils/weekSummary';
 import { ACTIVITIES, activityOf } from '../workout/activities';
@@ -53,6 +53,7 @@ export function HistoryScreen({ navigation }: Props) {
   const [goals, setGoals] = useState<WeeklyGoals>(NO_GOALS);
   const [weekSessions, setWeekSessions] = useState<WorkoutSession[]>([]);
   const profile = useProfileStore((s) => s.profile);
+  const activeId = useProfileStore((s) => s.activeId);
 
   // Список перечитывается при каждом возвращении на вкладку: так в нём сразу видны и новая
   // сохранённая тренировка, и удалённая на экране деталей.
@@ -61,9 +62,9 @@ export function HistoryScreen({ navigation }: Props) {
       const focusedAt = Date.now();
       setNow(focusedAt);
       listSessionSummaries().then(setSessions);
-      getFlag(GOALS_FLAG).then((json) => setGoals(decodeGoals(json)));
+      getFlag(goalsFlagKey(activeId)).then((json) => setGoals(decodeGoals(json)));
       listSessionsSince(startOfWeekMs(focusedAt)).then(setWeekSessions);
-    }, []),
+    }, [activeId]),
   );
 
   const week = useMemo(() => weekSummary(sessions, now), [sessions, now]);

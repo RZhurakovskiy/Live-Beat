@@ -1,3 +1,4 @@
+import { profileFlagKey } from '../db/profileMigration';
 import type { WorkoutSession } from '../types';
 import { isRunDistance } from '../workout/activities';
 import { zoneSecondsFromSamples } from './zoneTime';
@@ -6,8 +7,13 @@ import { zoneSecondsFromSamples } from './zoneTime';
 // задаются в настройках, прогресс виден в карточке «Эта неделя». Чистый модуль без
 // React Native, чтобы гонять в Jest.
 
-/** Ключ флага, под которым цели лежат в базе. */
+/** Ключ флага цели недели, общий для прежних версий. Цели профиля лежат под `goalsFlagKey`. */
 export const GOALS_FLAG = 'weekly_goals';
+
+/** Ключ флага с целями недели конкретного профиля. Без профиля общий ключ. */
+export function goalsFlagKey(profileId: number | null): string {
+  return profileId === null ? GOALS_FLAG : profileFlagKey(GOALS_FLAG, profileId);
+}
 
 /** Цели на неделю. `null`: цель не задана. */
 export interface WeeklyGoals {

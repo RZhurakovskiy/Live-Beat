@@ -503,10 +503,15 @@ function rowToSession(row: SessionRow): WorkoutSession {
   };
 }
 
-/** Все тренировки кратко, от новых к старым: для истории. */
+/** Условие «тренировка активного профиля»: история, статистика и виджет показывают только свои записи. */
+const OF_ACTIVE_PROFILE = `profile_id = (SELECT CAST(value AS INTEGER) FROM app_flags WHERE key = '${ACTIVE_PROFILE_FLAG}')`;
+
+/** Тренировки активного профиля кратко, от новых к старым: для истории. */
 export async function listSessionSummaries(): Promise<WorkoutSessionSummary[]> {
   const db = await getDb();
-  const rows = await db.getAllAsync<SessionRow>('SELECT * FROM sessions ORDER BY started_at DESC');
+  const rows = await db.getAllAsync<SessionRow>(
+    `SELECT * FROM sessions WHERE ${OF_ACTIVE_PROFILE} ORDER BY started_at DESC`,
+  );
   return rows.map(rowToSummary);
 }
 
@@ -540,11 +545,11 @@ export async function getSessionById(id: string): Promise<WorkoutSession | null>
   return row ? rowToSession(row) : null;
 }
 
-/** Тренировки целиком, начатые не раньше `sinceMs`, от новых к старым: для статистики. */
+/** Тренировки активного профиля целиком, начатые не раньше `sinceMs`, от новых к старым: для статистики. */
 export async function listSessionsSince(sinceMs: number): Promise<WorkoutSession[]> {
   const db = await getDb();
   const rows = await db.getAllAsync<SessionRow>(
-    'SELECT * FROM sessions WHERE started_at >= ? ORDER BY started_at DESC',
+    `SELECT * FROM sessions WHERE started_at >= ? AND ${OF_ACTIVE_PROFILE} ORDER BY started_at DESC`,
     [sinceMs],
   );
   return rows.map(rowToSession);

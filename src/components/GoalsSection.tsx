@@ -3,7 +3,8 @@ import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { getFlag, setFlag } from '../db/database';
 import { fonts, radii, spacing } from '../theme';
-import { decodeGoals, encodeGoals, GOALS_FLAG, hasGoals, WeeklyGoals } from '../utils/goals';
+import { useProfileStore } from '../store/profileStore';
+import { decodeGoals, encodeGoals, goalsFlagKey, hasGoals, WeeklyGoals } from '../utils/goals';
 import { SectionCard } from './SectionCard';
 
 type Field = keyof WeeklyGoals;
@@ -28,8 +29,11 @@ export function GoalsSection() {
   // useState: от него зависит рамка «заполнено» у секции.
   const [saved, setSaved] = useState<WeeklyGoals | null>(null);
 
+  const activeId = useProfileStore((s) => s.activeId);
+
+  // Цели свои у каждого профиля: при смене активного читаются заново.
   useEffect(() => {
-    getFlag(GOALS_FLAG).then((json) => {
+    getFlag(goalsFlagKey(activeId)).then((json) => {
       const goals = decodeGoals(json);
       setSaved(goals);
       setValues({
@@ -38,7 +42,7 @@ export function GoalsSection() {
         zone2Minutes: goals.zone2Minutes !== null ? String(goals.zone2Minutes) : '',
       });
     });
-  }, []);
+  }, [activeId]);
 
   const persist = () => {
     const parse = (text: string) => {
@@ -51,7 +55,7 @@ export function GoalsSection() {
       encodeGoals({ workouts: parse(values.workouts), km: parse(values.km), zone2Minutes: parse(values.zone2Minutes) }),
     );
     setSaved(goals);
-    setFlag(GOALS_FLAG, encodeGoals(goals)).catch(() => {});
+    setFlag(goalsFlagKey(activeId), encodeGoals(goals)).catch(() => {});
   };
 
   return (

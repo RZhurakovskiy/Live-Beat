@@ -9,6 +9,7 @@ import type { RootStackScreenProps } from '../navigation/types';
 import { useProfileStore } from '../store/profileStore';
 import { fonts, radii, spacing } from '../theme';
 import { createThemedStyles, useTheme } from '../themeContext';
+import { refreshWeekWidget } from '../widget/widgetTaskHandler';
 import type { ProfileRecord } from '../types';
 
 /** Подпись под именем: возраст и вес. */
@@ -33,7 +34,10 @@ export function ChooseProfileScreen({ navigation }: RootStackScreenProps<'Choose
     if (busy) return;
     setBusy(true);
     try {
-      if (profile.id !== activeId) await switchProfile(profile.id);
+      if (profile.id !== activeId) {
+        await switchProfile(profile.id);
+        refreshWeekWidget();
+      }
       navigation.replace('SensorMode');
     } finally {
       setBusy(false);
