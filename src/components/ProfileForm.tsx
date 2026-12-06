@@ -2,6 +2,7 @@ import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
+import { nextProfileColor } from '../db/profileMigration';
 import { useProfileStore } from '../store/profileStore';
 import { fonts, radii, spacing } from '../theme';
 import { isValidHeightCm, type Gender, type UserProfile } from '../types';
@@ -10,6 +11,7 @@ import { GradientButton } from './GradientButton';
 import { SectionCard } from './SectionCard';
 
 const FIELDS = {
+  name: { label: 'Имя', placeholder: 'Например, Настя', keyboardType: 'default' },
   weight: { label: 'Вес, кг', placeholder: '70', keyboardType: 'decimal-pad' },
   height: { label: 'Рост, см', placeholder: '175', keyboardType: 'decimal-pad' },
   age: { label: 'Возраст, лет', placeholder: '35', keyboardType: 'number-pad' },
@@ -22,11 +24,17 @@ type Draft = Record<Field, string> & { gender: Gender | null };
 interface Props {
   /** Вызывается после успешного сохранения на первом запуске. */
   onComplete?: () => void;
+  /** Создаёт ещё один профиль (с пустой формой), а не правит активный. */
+  createNew?: boolean;
 }
+
+/** Самое длинное имя профиля: дальше не помещается в карточку выбора. */
+const MAX_NAME_LENGTH = 20;
 
 /** Заполняет поля из локального профиля, включая профили предыдущих версий. */
 function draftFromProfile(profile: UserProfile | null): Draft {
   return {
+    name: '',
     weight: profile ? String(profile.weightKg) : '',
     height: profile?.heightCm === undefined ? '' : String(profile.heightCm),
     age: profile ? String(profile.age) : '',
@@ -36,14 +44,20 @@ function draftFromProfile(profile: UserProfile | null): Draft {
 }
 
 /** Общая форма профиля. При первом запуске сохраняется кнопкой, в настройках по уходу из поля. */
-export function ProfileForm({ onComplete }: Props) {
+export function ProfileForm({ onComplete, createNew = false }: Props) {
   const { colors } = useTheme();
   const styles = useStyles();
   const onboarding = onComplete !== undefined;
   const profile = useProfileStore((state) => state.profile);
+  const profiles = useProfileStore((state) => state.profiles);
   const updateProfile = useProfileStore((state) => state.updateProfile);
+  const createProfile = useProfileStore((state) => state.createProfile);
+  const updateProfileById = useProfileStore((state) => state.updateProfileById);
+  const switchProfile = useProfileStore((state) => state.switchProfile);
+  /** Профиль, уже созданный этой формой: повторное нажатие после сбоя правит его, а не плодит копии. */
+  const createdId = useRef<number | null>(null);
   /** Черновик хранит ввод сразу и обновляет видимые значения полей. */
-  const [draft, setDraft] = useState<Draft>(() => draftFromProfile(profile));
+  const [draft, setDraft] = useState<Draft>(() => draftFromProfile(createNew ? null : profile));
   const [submitted, setSubmitted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(false);
@@ -51,13 +65,14 @@ export function ProfileForm({ onComplete }: Props) {
   /** Ссылки нужны для фокуса на первом ошибочном поле и сами не влияют на отрисовку. */
   const inputs = useRef<Partial<Record<Field, TextInput | null>>>({});
   /** Отмечает первое чтение профиля, чтобы ответы автосохранения не затирали ввод. */
-  const profileLoaded = useRef(profile !== null);
+  const profileLoaded = useRef(profile !== null || createNew);
 
   useEffect(() => {
     if (!profile || profileLoaded.current) return;
     profileLoaded.current = true;
     const stored = draftFromProfile(profile);
     setDraft((current) => ({
+      name: current.name,
       weight: current.weight || stored.weight,
       height: current.height || stored.height,
       age: current.age || stored.age,
@@ -67,6 +82,9 @@ export function ProfileForm({ onComplete }: Props) {
   }, [profile]);
 
   const gender = draft.gender ?? (onboarding ? null : 'male');
+  const name = draft.name.trim();
+  const nameTaken = profiles.some((p) => p.id !== createdId.current && p.name.toLowerCase() === name.toLowerCase());
+  const nameError = !onboarding ? undefined : name === '' ? 'Введите имя.' : nameTaken ? 'Такое имя уже есть.' : undefined;
   const weight = Number(draft.weight.trim().replace(',', '.'));
   const height = Number(draft.height.trim().replace(',', '.'));
   const age = Number(draft.age);
@@ -75,13 +93,14 @@ export function ProfileForm({ onComplete }: Props) {
   const heightValid = isValidHeightCm(height) || (!onboarding && !draft.height.trim());
   const ageValid = age > 0 && age < 120;
   const maxHrInvalid = maxHr !== undefined && !isValidMaxHr(maxHr);
-  const readyToSave = weightValid && heightValid && ageValid;
+  const readyToSave = weightValid && heightValid && ageValid && nameError === undefined;
   const estimatedMaxHr = ageValid && gender ? estimateMaxHr(age, gender) : null;
   const formula = estimatedMaxHr === null
     ? 'По формуле от возраста и пола.'
     : `По формуле от возраста и пола: ${estimatedMaxHr} уд/мин.`;
   const maxHrError = `Введите целое число от ${MIN_MAX_HR} до ${MAX_MAX_HR}.`;
   const errors = {
+    name: nameError,
     weight: weightValid ? undefined : 'Введите вес больше нуля и меньше 300 кг.',
     height: heightValid ? undefined : 'Введите рост в сантиметрах.',
     age: ageValid ? undefined : 'Введите возраст от 1 до 119 лет.',
@@ -93,13 +112,28 @@ export function ProfileForm({ onComplete }: Props) {
     if (!readyToSave || nextGender === null) return false;
     setSaveError(false);
     try {
-      await updateProfile({
+      const params = {
         weightKg: weight,
         ...(isValidHeightCm(height) ? { heightCm: height } : {}),
         age,
         gender: nextGender,
         ...(isValidMaxHr(maxHr) ? { maxHrBpm: maxHr } : {}),
-      });
+      };
+      if (!onboarding) {
+        await updateProfile(params);
+      } else if (createdId.current !== null) {
+        const existing = useProfileStore.getState().profiles.find((p) => p.id === createdId.current);
+        if (existing) await updateProfileById({ ...existing, ...params, name });
+        await switchProfile(createdId.current);
+      } else {
+        const created = await createProfile({
+          ...params,
+          name,
+          color: nextProfileColor(profiles.map((p) => p.color)),
+        });
+        createdId.current = created.id;
+        await switchProfile(created.id);
+      }
       return true;
     } catch {
       setSaveError(true);
@@ -165,6 +199,8 @@ export function ProfileForm({ onComplete }: Props) {
           onBlur={() => handleBlur(field)}
           editable={!saving}
           keyboardType={keyboardType}
+          autoCapitalize={field === 'name' ? 'words' : undefined}
+          maxLength={field === 'name' ? MAX_NAME_LENGTH : undefined}
           placeholder={placeholder}
           placeholderTextColor={colors.textMuted}
         />
@@ -183,6 +219,7 @@ export function ProfileForm({ onComplete }: Props) {
         label={onboarding ? undefined : '1. ЛИЧНЫЙ ПРОФИЛЬ'}
         variant={!onboarding && profile && readyToSave ? 'complete' : 'plain'}
       >
+        {onboarding ? renderField('name') : null}
         <View style={styles.row}>
           {renderField('weight')}
           {renderField('height')}

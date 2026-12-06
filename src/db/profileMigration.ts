@@ -15,6 +15,12 @@ export interface SqlDb {
 /** Цвета профилей, по порядку создания. Это цвета акцентов приложения и зон пульса. */
 export const PROFILE_COLORS = ['#FF8A3D', '#5AC8FA', '#3DDC97', '#FFD166', '#FF3B5C', '#B58CFF', '#FF8FB1'];
 
+/** Первый цвет палитры, которого нет среди занятых; если свободных нет, цвет по кругу. */
+export function nextProfileColor(usedColors: string[]): string {
+  const free = PROFILE_COLORS.find((c) => !usedColors.includes(c));
+  return free ?? PROFILE_COLORS[usedColors.length % PROFILE_COLORS.length];
+}
+
 /** Сколько профилей можно завести на одном устройстве. */
 export const MAX_PROFILES = 7;
 

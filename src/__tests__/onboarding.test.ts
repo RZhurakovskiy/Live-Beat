@@ -20,6 +20,18 @@ describe('resolveInitialRoute', () => {
     expect(resolveInitialRoute({ ...freshLaunch, hasProfile: true, seenWelcome: true })).toBe('SensorMode');
   });
 
+  it('asks who is training when the device has several profiles', () => {
+    const several = { ...freshLaunch, hasProfile: true, seenWelcome: true, profileCount: 2 };
+    expect(resolveInitialRoute(several)).toBe('ChooseProfile');
+    expect(resolveInitialRoute({ ...several, profileCount: 1 })).toBe('SensorMode');
+  });
+
+  it('restores a workout before asking who is training', () => {
+    const several = { ...freshLaunch, hasProfile: true, seenWelcome: true, profileCount: 3 };
+    expect(resolveInitialRoute({ ...several, workoutToRestore: 'active' })).toBe('ActiveWorkout');
+    expect(resolveInitialRoute({ ...several, workoutToRestore: 'finished' })).toBe('WorkoutSummary');
+  });
+
   it('opens the active workout directly when a draft exists', () => {
     expect(resolveInitialRoute({ ...freshLaunch, hasProfile: true, workoutToRestore: 'active' })).toBe('ActiveWorkout');
     expect(resolveInitialRoute({ ...freshLaunch, workoutToRestore: 'active' })).toBe('ActiveWorkout');

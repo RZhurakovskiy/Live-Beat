@@ -3,6 +3,7 @@ import {
   ACTIVE_PROFILE_FLAG,
   DEFAULT_PROFILE_NAME,
   migrateToProfiles,
+  nextProfileColor,
   PROFILE_COLORS,
   PROFILES_MIGRATED_FLAG,
   profileFlagKey,
@@ -101,5 +102,16 @@ describe('миграция на несколько профилей', () => {
     expect(tables).not.toContain('profiles');
     const columns = (raw.prepare('PRAGMA table_info(sessions)').all() as { name: string }[]).map((c) => c.name);
     expect(columns).not.toContain('profile_id');
+  });
+});
+
+describe('цвет нового профиля', () => {
+  it('берёт первый свободный цвет палитры', () => {
+    expect(nextProfileColor([])).toBe(PROFILE_COLORS[0]);
+    expect(nextProfileColor([PROFILE_COLORS[0], PROFILE_COLORS[2]])).toBe(PROFILE_COLORS[1]);
+  });
+
+  it('когда палитра занята, идёт по кругу', () => {
+    expect(nextProfileColor([...PROFILE_COLORS])).toBe(PROFILE_COLORS[0]);
   });
 });

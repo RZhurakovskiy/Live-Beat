@@ -1,5 +1,6 @@
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { ActiveWorkoutScreen } from '../screens/ActiveWorkoutScreen';
+import { ChooseProfileScreen } from '../screens/ChooseProfileScreen';
 import { BleLogScreen } from '../screens/BleLogScreen';
 import { ProfileScreen } from '../screens/ProfileScreen';
 import { ScanDeviceScreen } from '../screens/ScanDeviceScreen';
@@ -27,6 +28,7 @@ export function RootNavigator({ initialRouteName, restoredSession }: Props) {
     <Stack.Navigator initialRouteName={initialRouteName} screenOptions={{ headerShown: false }}>
       <Stack.Screen name="Welcome" component={WelcomeScreen} />
       <Stack.Screen name="Profile" component={ProfileScreen} />
+      <Stack.Screen name="ChooseProfile" component={ChooseProfileScreen} />
       <Stack.Screen name="SensorMode" component={SensorModeScreen} />
       <Stack.Screen name="Setup">
         {({ navigation }) => <SetupScreen onBack={navigation.goBack} />}

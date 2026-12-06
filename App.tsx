@@ -105,11 +105,12 @@ function AppContent({ loadPreference }: { loadPreference: () => Promise<void> })
           recalculateStoredCaloriesOnce().catch(() => 0),
           restoreWorkoutDraft().catch(() => ({ kind: 'none' as const })),
         ]);
-        const { profile, loaded } = useProfileStore.getState();
+        const { profile, profiles, loaded } = useProfileStore.getState();
         setLaunch({
           routeName: resolveInitialRoute({
             profileLoaded: loaded,
             hasProfile: profile !== null,
+            profileCount: profiles.length,
             seenWelcome: Boolean(seenWelcome),
             workoutToRestore: restored.kind,
           }),

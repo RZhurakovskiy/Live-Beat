@@ -7,16 +7,23 @@ import { ScreenTitle } from '../components/ScreenTitle';
 import type { RootStackScreenProps } from '../navigation/types';
 import { spacing } from '../theme';
 
-/** Первый профиль после приветствия. Данные записываются локально на телефоне. */
-export function ProfileScreen({ navigation }: RootStackScreenProps<'Profile'>) {
+/**
+ * Первый профиль после приветствия или ещё один профиль из выбора «Кто тренируется?».
+ * Данные записываются локально на телефоне.
+ */
+export function ProfileScreen({ navigation, route }: RootStackScreenProps<'Profile'>) {
+  const isNew = route.params?.mode === 'new';
   const { colors } = useTheme();
   const styles = useStyles();
   return (
     <SafeAreaView style={styles.safe}>
       <ScreenHeader />
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <ScreenTitle title="Ваш профиль" subtitle="Данные профиля хранятся на этом телефоне." />
-        <ProfileForm onComplete={() => navigation.replace('SensorMode')} />
+        <ScreenTitle
+          title={isNew ? 'Новый профиль' : 'Ваш профиль'}
+          subtitle="Данные профиля хранятся на этом телефоне."
+        />
+        <ProfileForm createNew={isNew} onComplete={() => navigation.replace('SensorMode')} />
       </ScrollView>
     </SafeAreaView>
   );

@@ -337,6 +337,10 @@ export async function createProfile(input: NewProfile): Promise<ProfileRecord> {
       $now: Date.now(),
     },
   );
+  // Первый профиль забирает тренировки без владельца (профиль был сброшен, а история осталась).
+  if ((count?.n ?? 0) === 0) {
+    await db.runAsync('UPDATE sessions SET profile_id = ? WHERE profile_id IS NULL', [inserted.lastInsertRowId]);
+  }
   return { ...input, id: inserted.lastInsertRowId, sortOrder };
 }
 
