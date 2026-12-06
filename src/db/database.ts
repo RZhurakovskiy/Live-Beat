@@ -1,7 +1,7 @@
 import * as SQLite from 'expo-sqlite';
-import { UserProfile, WorkoutSession, WorkoutSessionSummary } from '../types';
+import { ProfileRecord, UserProfile, WorkoutSession, WorkoutSessionSummary } from '../types';
 import { computeWorkoutCalories } from '../utils/calories';
-import { ACTIVE_PROFILE_FLAG, DEFAULT_PROFILE_NAME, migrateToProfiles, PROFILE_COLORS, SqlDb } from './profileMigration';
+import { ACTIVE_PROFILE_FLAG, DEFAULT_PROFILE_NAME, MAX_PROFILES, migrateToProfiles, PROFILE_COLORS, SqlDb } from './profileMigration';
 
 // Всё хранение приложения: SQLite-база на устройстве. Имя pulse.db осталось от
 // прежнего названия приложения и не меняется намеренно: иначе на уже установленных
@@ -276,6 +276,125 @@ export async function saveProfile(profile: UserProfile): Promise<void> {
   await db.runAsync('UPDATE sessions SET profile_id = ? WHERE profile_id IS NULL', [inserted.lastInsertRowId]);
 }
 
+/** Строка таблицы профилей. */
+interface ProfileRow {
+  id: number;
+  name: string;
+  weight_kg: number;
+  height_cm: number | null;
+  age: number;
+  gender: string;
+  max_hr: number | null;
+  color: string;
+  sort_order: number;
+}
+
+/** Строка таблицы в профиль для приложения. */
+function rowToProfile(row: ProfileRow): ProfileRecord {
+  return {
+    id: row.id,
+    name: row.name,
+    weightKg: row.weight_kg,
+    heightCm: row.height_cm ?? undefined,
+    age: row.age,
+    gender: row.gender as UserProfile['gender'],
+    maxHrBpm: row.max_hr ?? undefined,
+    color: row.color,
+    sortOrder: row.sort_order,
+  };
+}
+
+/** Все профили устройства в порядке списка. */
+export async function listProfiles(): Promise<ProfileRecord[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<ProfileRow>('SELECT * FROM profiles ORDER BY sort_order, id');
+  return rows.map(rowToProfile);
+}
+
+/** Данные нового профиля: всё, кроме идентификатора и порядка. */
+export type NewProfile = Omit<ProfileRecord, 'id' | 'sortOrder'>;
+
+/** Создаёт профиль в конце списка и возвращает его. Больше `MAX_PROFILES` не даёт. */
+export async function createProfile(input: NewProfile): Promise<ProfileRecord> {
+  const db = await getDb();
+  const count = await db.getFirstAsync<{ n: number; next: number }>(
+    'SELECT COUNT(*) AS n, COALESCE(MAX(sort_order) + 1, 0) AS next FROM profiles',
+  );
+  if ((count?.n ?? 0) >= MAX_PROFILES) throw new Error(`Больше ${MAX_PROFILES} профилей завести нельзя`);
+  const sortOrder = count?.next ?? 0;
+  const inserted = await db.runAsync(
+    `INSERT INTO profiles (name, weight_kg, height_cm, age, gender, max_hr, color, sort_order, created_at)
+     VALUES ($name, $weightKg, $heightCm, $age, $gender, $maxHr, $color, $sortOrder, $now)`,
+    {
+      $name: input.name,
+      $weightKg: input.weightKg,
+      $heightCm: input.heightCm ?? null,
+      $age: input.age,
+      $gender: input.gender,
+      $maxHr: input.maxHrBpm ?? null,
+      $color: input.color,
+      $sortOrder: sortOrder,
+      $now: Date.now(),
+    },
+  );
+  return { ...input, id: inserted.lastInsertRowId, sortOrder };
+}
+
+/** Обновляет имя, цвет и параметры профиля по идентификатору. */
+export async function updateProfileRecord(profile: ProfileRecord): Promise<void> {
+  const db = await getDb();
+  await db.runAsync(
+    `UPDATE profiles SET name = $name, weight_kg = $weightKg, height_cm = $heightCm, age = $age,
+       gender = $gender, max_hr = $maxHr, color = $color WHERE id = $id`,
+    {
+      $id: profile.id,
+      $name: profile.name,
+      $weightKg: profile.weightKg,
+      $heightCm: profile.heightCm ?? null,
+      $age: profile.age,
+      $gender: profile.gender,
+      $maxHr: profile.maxHrBpm ?? null,
+      $color: profile.color,
+    },
+  );
+}
+
+/** Делает профиль активным. Несуществующий идентификатор игнорируется. */
+export async function setActiveProfileId(id: number): Promise<void> {
+  const db = await getDb();
+  const exists = await db.getFirstAsync<{ id: number }>('SELECT id FROM profiles WHERE id = ?', [id]);
+  if (exists) await setFlag(ACTIVE_PROFILE_FLAG, String(id));
+}
+
+/**
+ * Удаляет профиль и его цели одной транзакцией. Тренировки либо отдаются профилю
+ * `moveSessionsTo`, либо удаляются вместе с профилем. Последний профиль удалить нельзя. Если
+ * удалён активный, активным становится первый из оставшихся.
+ */
+export async function deleteProfileRecord(id: number, moveSessionsTo?: number): Promise<void> {
+  const db = await getDb();
+  await db.withExclusiveTransactionAsync(async (tx) => {
+    const rows = await tx.getAllAsync<{ id: number }>('SELECT id FROM profiles ORDER BY sort_order, id');
+    if (!rows.some((r) => r.id === id)) return;
+    if (rows.length <= 1) throw new Error('Последний профиль удалить нельзя');
+    const rest = rows.filter((r) => r.id !== id);
+    if (moveSessionsTo !== undefined) {
+      if (!rest.some((r) => r.id === moveSessionsTo)) throw new Error('Профиль для передачи тренировок не найден');
+      await tx.runAsync('UPDATE sessions SET profile_id = ? WHERE profile_id = ?', [moveSessionsTo, id]);
+    } else {
+      await tx.runAsync('DELETE FROM sessions WHERE profile_id = ?', [id]);
+    }
+    await tx.runAsync('DELETE FROM app_flags WHERE key LIKE ?', [`%:${id}`]);
+    await tx.runAsync('DELETE FROM profiles WHERE id = ?', [id]);
+    const active = await tx.getFirstAsync<{ value: string }>('SELECT value FROM app_flags WHERE key = ?', [
+      ACTIVE_PROFILE_FLAG,
+    ]);
+    if (Number(active?.value) === id) {
+      await tx.runAsync('UPDATE app_flags SET value = ? WHERE key = ?', [String(rest[0].id), ACTIVE_PROFILE_FLAG]);
+    }
+  });
+}
+
 /** Сохраняет законченную тренировку. Пульс и маршрут лежат в колонках JSON-строками. */
 export async function insertSession(session: WorkoutSession): Promise<void> {
   await writeSession(await getDb(), session);
@@ -320,6 +439,7 @@ async function writeSession(db: SQLite.SQLiteDatabase, session: WorkoutSession):
 
 interface SessionRow {
   id: string;
+  profile_id: number | null;
   mode: string;
   started_at: number;
   ended_at: number;
@@ -356,6 +476,7 @@ function rowToSummary(row: SessionRow): WorkoutSessionSummary {
 function rowToSession(row: SessionRow): WorkoutSession {
   return {
     id: row.id,
+    profileId: row.profile_id ?? undefined,
     mode: row.mode as WorkoutSession['mode'],
     startedAt: row.started_at,
     endedAt: row.ended_at,

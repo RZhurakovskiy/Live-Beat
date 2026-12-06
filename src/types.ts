@@ -32,6 +32,17 @@ export interface UserProfile {
   maxHrBpm?: number;
 }
 
+/** Профиль, сохранённый на устройстве: параметры человека плюс то, как его узнать в списке. */
+export interface ProfileRecord extends UserProfile {
+  id: number;
+  /** Имя для списка и выбора, например «Я» или «Настя». */
+  name: string;
+  /** Цвет метки профиля (из `PROFILE_COLORS`). */
+  color: string;
+  /** Порядок в списке: меньше значит выше. */
+  sortOrder: number;
+}
+
 /** Проверяет рост при заполнении профиля и чтении файла истории. */
 export function isValidHeightCm(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
@@ -71,6 +82,8 @@ export interface HrRecovery {
  */
 export interface WorkoutSession {
   id: string;
+  /** Профиль, под которым записана тренировка. У тренировок без владельца отсутствует. */
+  profileId?: number;
   mode: WorkoutMode;
   startedAt: number;
   endedAt: number;

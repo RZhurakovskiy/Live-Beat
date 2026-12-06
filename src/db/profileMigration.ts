@@ -13,10 +13,10 @@ export interface SqlDb {
 }
 
 /** Цвета профилей, по порядку создания. Это цвета акцентов приложения и зон пульса. */
-export const PROFILE_COLORS = ['#FF8A3D', '#5AC8FA', '#3DDC97', '#FFD166', '#FF3B5C', '#B58CFF'];
+export const PROFILE_COLORS = ['#FF8A3D', '#5AC8FA', '#3DDC97', '#FFD166', '#FF3B5C', '#B58CFF', '#FF8FB1'];
 
 /** Сколько профилей можно завести на одном устройстве. */
-export const MAX_PROFILES = 6;
+export const MAX_PROFILES = 7;
 
 /** Имя первого профиля, который получает прежний единственный профиль. */
 export const DEFAULT_PROFILE_NAME = 'Я';

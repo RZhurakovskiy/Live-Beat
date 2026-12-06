@@ -199,7 +199,7 @@ export function WorkoutSummaryScreen({ route, navigation }: Props) {
           />
         )}
 
-        {hasHr && <SessionZonesCard samples={session.hrSamples} />}
+        {hasHr && <SessionZonesCard samples={session.hrSamples} profileId={session.profileId} />}
       </ScrollView>
 
       <BottomCta

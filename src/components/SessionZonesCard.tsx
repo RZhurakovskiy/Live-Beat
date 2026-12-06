@@ -1,7 +1,7 @@
 import { createThemedStyles } from '../themeContext';
 import { useMemo } from 'react';
 import { StyleSheet, Text } from 'react-native';
-import { useProfileStore } from '../store/profileStore';
+import { useSessionProfile } from '../store/profileStore';
 import { fonts } from '../theme';
 import { HrSample } from '../types';
 import { profileMaxHr } from '../utils/heartRateZones';
@@ -11,6 +11,8 @@ import { ZoneTimeRow } from './ZoneTimeRow';
 
 interface Props {
   samples: HrSample[];
+  /** Владелец тренировки: по его профилю считаются зоны. */
+  profileId?: number;
 }
 
 /**
@@ -18,12 +20,11 @@ interface Props {
  * деталей сохранённой тренировки из истории, чтобы оба экрана считали и показывали
  * одинаково.
  *
- * Максимальный пульс берётся из текущего профиля, а не из профиля на момент тренировки:
- * в сессии он не хранится. Если профиль поменять, зоны старых тренировок пересчитаются.
+ * Максимальный пульс берётся из профиля владельца тренировки (если его удалили, из активного).
  */
-export function SessionZonesCard({ samples }: Props) {
+export function SessionZonesCard({ samples, profileId }: Props) {
   const styles = useStyles();
-  const profile = useProfileStore((s) => s.profile);
+  const profile = useSessionProfile(profileId);
   const maxHr = profile ? profileMaxHr(profile) : null;
   const zones = useMemo(() => zoneBreakdown(samples, maxHr), [samples, maxHr]);
   const hasZoneData = zones.some((z) => z.seconds > 0);

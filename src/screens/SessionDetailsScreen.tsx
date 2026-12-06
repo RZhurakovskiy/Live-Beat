@@ -19,7 +19,7 @@ import { SplitsCard } from '../components/SplitsCard';
 import { StatTile } from '../components/StatTile';
 import { deleteSession, getSessionById } from '../db/database';
 import { RootStackParamList } from '../navigation/types';
-import { useProfileStore } from '../store/profileStore';
+import { useSessionProfile } from '../store/profileStore';
 import { fonts, spacing } from '../theme';
 import { WorkoutSession } from '../types';
 import { formatDistanceKm, formatDuration, formatPace, formatSessionDateTime, formatSpeed } from '../utils/format';
@@ -47,7 +47,7 @@ export function SessionDetailsScreen({ route, navigation }: Props) {
   // useRef, а не useState: это ручка к виду, который снимает `captureRef`, а не данные для
   // отрисовки. Перерисовывать по ней нечего.
   const cardRef = useRef<View>(null);
-  const profile = useProfileStore((s) => s.profile);
+  const profile = useSessionProfile(session?.profileId);
 
   useFocusEffect(
     useCallback(() => {
@@ -66,7 +66,7 @@ export function SessionDetailsScreen({ route, navigation }: Props) {
   }
 
   const activity = activityOf(session.mode);
-  // Из полных калорий выделяем активные: покой за время тренировки при нынешнем весе из профиля.
+  // Из полных калорий выделяем активные: покой за время тренировки при весе владельца тренировки.
   const activeKcal =
     session.caloriesKcal !== undefined && profile
       ? activeFromTotal(session.caloriesKcal, profile.weightKg, session.durationSec)
@@ -194,7 +194,7 @@ export function SessionDetailsScreen({ route, navigation }: Props) {
               }
             />
 
-            <SessionZonesCard samples={session.hrSamples} />
+            <SessionZonesCard samples={session.hrSamples} profileId={session.profileId} />
           </>
         )}
 
