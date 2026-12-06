@@ -1,8 +1,9 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { usePlannedRouteStore } from '../store/plannedRouteStore';
-import { colors, fonts, spacing } from '../theme';
+import { fonts, spacing } from '../theme';
 import { formatDistanceKm } from '../utils/format';
 import { plannedDistanceMeters } from '../utils/plannedRoute';
 import { SectionCard } from './SectionCard';
@@ -12,6 +13,8 @@ import { SectionCard } from './SectionCard';
  * Strava или навигатора) и бежать по нему. На карте тренировки он лежит пунктиром.
  */
 export function PlannedRouteCard() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const route = usePlannedRouteStore((s) => s.route);
   const loaded = usePlannedRouteStore((s) => s.loaded);
   const load = usePlannedRouteStore((s) => s.load);
@@ -38,7 +41,7 @@ export function PlannedRouteCard() {
     <SectionCard label="МАРШРУТ">
       {route ? (
         <View style={styles.row}>
-          <Ionicons name="map-outline" size={20} color={colors.blue} />
+          <Ionicons name="map-outline" size={20} color={colors.iconBlue} />
           <View style={styles.text}>
             <Text style={styles.title} numberOfLines={1}>
               {route.name}
@@ -67,7 +70,7 @@ export function PlannedRouteCard() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -95,4 +98,4 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: '700',
   },
-});
+}));

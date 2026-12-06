@@ -1,5 +1,6 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, spacing } from '../theme';
+import { fonts, spacing } from '../theme';
 import { BadgeTone, StatusBadge } from './StatusBadge';
 
 interface Props {
@@ -15,11 +16,13 @@ interface Props {
 }
 
 /** Шапка экрана: логотип LIVEBEAT слева и бейдж состояния справа. */
-export function ScreenHeader({ badge, badgeTone = 'neutral', badgeDot = false, dotColor = colors.accentStart }: Props) {
+export function ScreenHeader({ badge, badgeTone = 'neutral', badgeDot = false, dotColor }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.header}>
       <View style={styles.brand}>
-        <View style={[styles.brandDot, { backgroundColor: dotColor }]} />
+        <View style={[styles.brandDot, { backgroundColor: dotColor ?? colors.accentStart }]} />
         <Text style={styles.brandName}>LIVEBEAT</Text>
       </View>
       {badge ? <StatusBadge label={badge} tone={badgeTone} dot={badgeDot} /> : null}
@@ -27,7 +30,7 @@ export function ScreenHeader({ badge, badgeTone = 'neutral', badgeDot = false, d
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -51,4 +54,4 @@ const styles = StyleSheet.create({
     fontWeight: '800',
     letterSpacing: 1.2,
   },
-});
+}));

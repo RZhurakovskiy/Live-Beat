@@ -1,3 +1,4 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -26,6 +27,7 @@ import { ProfileForm } from '../components/ProfileForm';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { ScreenTitle } from '../components/ScreenTitle';
 import { SectionCard } from '../components/SectionCard';
+import { ThemeSection } from '../components/ThemeSection';
 import { VoiceSection } from '../components/VoiceSection';
 import {
   checkLocationPermission,
@@ -35,7 +37,7 @@ import {
 } from '../location/backgroundLocation';
 import { RootStackParamList } from '../navigation/types';
 import { useSessionStore } from '../store/sessionStore';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, radii, spacing } from '../theme';
 import { checkNotificationPermission, requestNotificationPermission } from '../workout/foregroundService';
 
 type PermissionKey = 'bluetooth' | 'notifications' | 'location';
@@ -121,6 +123,8 @@ interface Props {
 
 /** Настройки профиля, разрешений, датчика и истории. */
 export function SetupScreen({ onBack }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const connectedDevice = useSessionStore((s) => s.connectedDevice);
   const liveBpm = useSessionStore((s) => s.liveBpm);
@@ -206,6 +210,8 @@ export function SetupScreen({ onBack }: Props) {
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
         <ScreenTitle title="Настройка" />
 
+        <ThemeSection />
+
         <ProfileForm />
 
         <SectionCard
@@ -233,7 +239,7 @@ export function SetupScreen({ onBack }: Props) {
                       // придёт: перечитываем сами, иначе подпись осталась бы жёлтой при включённом GPS.
                       Promise.resolve(off.run()).finally(refreshPermissions);
                     }}>
-                    <Ionicons name="alert-circle" size={16} color={colors.amber} />
+                    <Ionicons name="alert-circle" size={16} color={colors.iconAmber} />
                     <Text style={styles.permissionAction}>{off.action}</Text>
                   </TouchableOpacity>
                 ) : state === 'granted' ? (
@@ -310,7 +316,7 @@ export function SetupScreen({ onBack }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: colors.background,
@@ -447,4 +453,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '600',
   },
-});
+}));

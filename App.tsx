@@ -6,10 +6,11 @@ import {
   Manrope_800ExtraBold,
   useFonts,
 } from '@expo-google-fonts/manrope';
-import { NavigationContainer, DarkTheme } from '@react-navigation/native';
+import { NavigationContainer, DarkTheme, DefaultTheme } from '@react-navigation/native';
 import { StatusBar } from 'expo-status-bar';
+import { setBackgroundColorAsync } from 'expo-system-ui';
 import { Preloader } from './src/components/Preloader';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 // Импорты ради побочного эффекта: при запуске, до любого экрана, регистрируют фоновую
@@ -17,7 +18,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 // приложение в фоне, и к этому моменту они уже должны быть объявлены.
 import './src/location/backgroundLocation';
 import './src/workout/foregroundService';
-import { getFlag, initDatabase, recalculateStoredCaloriesOnce } from './src/db/database';
+import { getFlag, initDatabase, recalculateStoredCaloriesOnce, setFlag } from './src/db/database';
 import { ONBOARDING_DONE_FLAG, resolveInitialRoute } from './src/onboarding';
 import { startTimerCoach } from './src/workout/timerCoach';
 import { startVoiceCoach } from './src/workout/voiceCoach';
@@ -26,23 +27,56 @@ import { RootNavigator } from './src/navigation/RootNavigator';
 import type { RootStackParamList } from './src/navigation/types';
 import { useProfileStore } from './src/store/profileStore';
 import { useSessionStore } from './src/store/sessionStore';
-import { colors } from './src/theme';
+import { readThemePreference, THEME_PREFERENCE_FLAG } from './src/theme';
+import type { ThemePreference } from './src/theme';
+import { ThemeProvider, useTheme } from './src/themeContext';
 import type { WorkoutSession } from './src/types';
 
 // Прелоадер держится хотя бы столько, чтобы читаться как экран, а не как мелькание.
 const MIN_PRELOADER_MS = 1400;
 
-// Тёмная тема навигации с нашим фоном, чтобы при переходах не проступал фон по умолчанию.
-const navigationTheme = {
-  ...DarkTheme,
-  colors: { ...DarkTheme.colors, background: colors.background, card: colors.background },
-};
+export default function App() {
+  const [preference, setPreference] = useState<ThemePreference>('dark');
+  const loadPreference = useCallback(async () => {
+    setPreference(readThemePreference(await getFlag(THEME_PREFERENCE_FLAG)));
+  }, []);
+  const selectPreference = useCallback(async (next: ThemePreference) => {
+    await setFlag(THEME_PREFERENCE_FLAG, next);
+    setPreference(next);
+  }, []);
+
+  return (
+    <ThemeProvider preference={preference} selectPreference={selectPreference}>
+      <AppContent loadPreference={loadPreference} />
+    </ThemeProvider>
+  );
+}
 
 /**
  * Корень приложения. Пока открывается база, грузятся профиль, известный датчик,
  * черновик тренировки и шрифты, на экране прелоадер; потом навигатор.
  */
-export default function App() {
+function AppContent({ loadPreference }: { loadPreference: () => Promise<void> }) {
+  const { colors, scheme } = useTheme();
+  const statusBarStyle = scheme === 'dark' ? 'light' : 'dark';
+  const navigationTheme = useMemo(() => {
+    const base = scheme === 'dark' ? DarkTheme : DefaultTheme;
+    return {
+      ...base,
+      colors: {
+        primary: colors.accentStart,
+        background: colors.background,
+        card: colors.surface,
+        text: colors.textPrimary,
+        border: colors.border,
+        notification: colors.danger,
+      },
+    };
+  }, [colors, scheme]);
+
+  useEffect(() => {
+    setBackgroundColorAsync(colors.background).catch(() => {});
+  }, [colors.background]);
   // useState: от этих флагов зависит, что нарисовано, прелоадер или приложение.
   const [ready, setReady] = useState(false);
   const [minTimePassed, setMinTimePassed] = useState(false);
@@ -65,6 +99,7 @@ export default function App() {
           getFlag(ONBOARDING_DONE_FLAG).catch(() => null),
           loadProfile().catch(() => {}),
           loadLastKnownDevice().catch(() => {}),
+          loadPreference().catch(() => {}),
         ]);
         const [, restored] = await Promise.all([
           recalculateStoredCaloriesOnce().catch(() => 0),
@@ -88,7 +123,7 @@ export default function App() {
         startTimerCoach();
         setReady(true);
       });
-  }, [loadProfile, loadLastKnownDevice]);
+  }, [loadProfile, loadLastKnownDevice, loadPreference]);
 
   useEffect(() => {
     const timer = setTimeout(() => setMinTimePassed(true), MIN_PRELOADER_MS);
@@ -99,7 +134,7 @@ export default function App() {
     return (
       <>
         <Preloader fontsReady={fontsLoaded} />
-        <StatusBar style="light" />
+        <StatusBar style={statusBarStyle} />
       </>
     );
   }
@@ -110,7 +145,7 @@ export default function App() {
         <NavigationContainer theme={navigationTheme}>
           <RootNavigator initialRouteName={launch.routeName} restoredSession={launch.session} />
         </NavigationContainer>
-        <StatusBar style="light" />
+        <StatusBar style={statusBarStyle} />
       </GestureHandlerRootView>
     </SafeAreaProvider>
   );

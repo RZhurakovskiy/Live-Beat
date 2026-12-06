@@ -1,5 +1,6 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { colors, fonts, radii, spacing, typography } from '../theme';
+import { fonts, radii, spacing, typography } from '../theme';
 import { IntervalSettings } from '../types';
 import { formatDuration } from '../utils/format';
 import { phaseAt, REST_OPTIONS_SEC, RestTimer, restRemainingMs } from '../utils/intervals';
@@ -14,6 +15,8 @@ interface IntervalProps {
  * сигналы (вибрация и голос) подаёт `workout/timerCoach.ts`, панель только показывает.
  */
 export function IntervalPanel({ interval, activeMs }: IntervalProps) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const phase = phaseAt(interval, activeMs);
   const tone = phase.kind === 'work' ? colors.danger : phase.kind === 'rest' ? colors.blue : colors.green;
   const title = phase.kind === 'work' ? 'РАБОТА' : phase.kind === 'rest' ? 'ОТДЫХ' : 'ГОТОВО';
@@ -47,6 +50,8 @@ interface RestProps {
  * отдых показывается обратным отсчётом; конец отдыха сигналит `workout/timerCoach.ts`.
  */
 export function RestPanel({ rest, activeMs, onStart, onStop }: RestProps) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   if (rest) {
     const remaining = Math.max(0, restRemainingMs(rest, activeMs));
     return (
@@ -76,7 +81,7 @@ export function RestPanel({ rest, activeMs, onStart, onStop }: RestProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   panel: {
     backgroundColor: colors.surface,
     borderRadius: radii.md,
@@ -130,4 +135,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
   },
-});
+}));

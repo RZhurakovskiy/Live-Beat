@@ -1,6 +1,7 @@
+import { createThemedStyles } from '../themeContext';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { ZONES } from '../utils/heartRateZones';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, onBrightColor, radii, spacing } from '../theme';
 
 /** Выбранный диапазон зон: номера от `min` до `max` включительно. */
 export interface TargetZoneRange {
@@ -19,6 +20,7 @@ interface Props {
  * тренировке срабатывает вибро-сигнал.
  */
 export function TargetZonePicker({ value, onChange }: Props) {
+  const styles = useStyles();
   const toggle = (index: number) => {
     if (!value) {
       onChange({ min: index, max: index });
@@ -60,7 +62,7 @@ export function TargetZonePicker({ value, onChange }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -79,7 +81,7 @@ const styles = StyleSheet.create({
     fontSize: 14,
   },
   chipTextActive: {
-    color: '#0B0B10',
+    color: onBrightColor,
   },
   hint: {
     color: colors.textMuted,
@@ -88,4 +90,4 @@ const styles = StyleSheet.create({
     marginTop: spacing.sm,
     lineHeight: 15,
   },
-});
+}));

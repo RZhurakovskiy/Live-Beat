@@ -1,7 +1,8 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Stop } from 'react-native-svg';
-import { colors, fonts } from '../theme';
+import { fonts } from '../theme';
 
 // Первый кадр продублирован в assets/src/splash-ring.svg, это нативный сплэш.
 // Поменял размеры или цвета здесь, поправь SVG и прогони assets/src/rasterize.js,
@@ -24,6 +25,8 @@ interface Props {
  * чтобы не зависеть от шрифтов иконок, которые ещё не загружены.
  */
 export function Preloader({ fontsReady }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   // useRef, а не useState: Animated.Value должен быть одним и тем же на всех рендерах,
   // иначе анимация перезапускалась бы с каждой перерисовкой. Перерисовка по нему не
   // нужна, вращение и пульсацию двигает нативный драйвер.
@@ -117,7 +120,7 @@ export function Preloader({ fontsReady }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   screen: {
     flex: 1,
     backgroundColor: colors.background,
@@ -160,4 +163,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 1.5,
   },
-});
+}));

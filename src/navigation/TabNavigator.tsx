@@ -1,10 +1,11 @@
+import { useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import { HistoryScreen } from '../screens/HistoryScreen';
 import { HomeScreen } from '../screens/HomeScreen';
 import { SetupScreen } from '../screens/SetupScreen';
 import { useSessionStore } from '../store/sessionStore';
-import { colors, fonts } from '../theme';
+import { fonts } from '../theme';
 import { TabParamList } from './types';
 
 const Tab = createBottomTabNavigator<TabParamList>();
@@ -17,6 +18,7 @@ const ICONS: Record<keyof TabParamList, keyof typeof Ionicons.glyphMap> = {
 
 /** Нижние вкладки: «Тренировка», «История», «Настройки». */
 export function TabNavigator() {
+  const { colors } = useTheme();
   const withoutSensor = useSessionStore((state) => state.sensorMode === 'withoutSensor');
   return (
     <Tab.Navigator

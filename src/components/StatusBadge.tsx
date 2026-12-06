@@ -1,8 +1,9 @@
 import { StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, radii, spacing } from '../theme';
+import { useTheme } from '../themeContext';
 
 /** Тон бейджа: цвет фона и текста. */
-export type BadgeTone = 'neutral' | 'success' | 'warning' | 'danger';
+export type BadgeTone = 'neutral' | 'success' | 'warning' | 'danger' | 'selection';
 
 interface Props {
   label: string;
@@ -15,23 +16,26 @@ interface Props {
   style?: ViewStyle;
 }
 
-const TONES: Record<BadgeTone, { background: string; text: string }> = {
-  neutral: { background: colors.surfaceAlt, text: colors.textSecondary },
-  success: { background: 'rgba(47, 214, 115, 0.14)', text: colors.green },
-  warning: { background: 'rgba(255, 178, 61, 0.16)', text: colors.amber },
-  danger: { background: 'rgba(255, 59, 92, 0.16)', text: colors.danger },
-};
+const TONES = {
+  neutral: { background: 'surfaceAlt', text: 'textSecondary' },
+  success: { background: 'successSurface', text: 'green' },
+  warning: { background: 'warningSurface', text: 'amber' },
+  danger: { background: 'dangerSurface', text: 'danger' },
+  selection: { background: 'selectionSurface', text: 'selection' },
+} as const;
 
 /**
  * Бейдж-ярлык в правом верхнем углу экранов: ПОИСК, НАЙДЕНО, ОШИБКА, ГОТОВ К СТАРТУ,
  * «GPS · Сильный», ТРЕНИРОВКА ЗАВЕРШЕНА и так далее.
  */
 export function StatusBadge({ label, tone = 'neutral', dot = false, style }: Props) {
+  const { colors } = useTheme();
   const palette = TONES[tone];
+  const textColor = colors[palette.text];
   return (
-    <View style={[styles.pill, { backgroundColor: palette.background }, style]}>
-      {dot && <View style={[styles.dot, { backgroundColor: palette.text }]} />}
-      <Text style={[styles.label, { color: palette.text }]} numberOfLines={1}>
+    <View style={[styles.pill, { backgroundColor: colors[palette.background] }, style]}>
+      {dot && <View style={[styles.dot, { backgroundColor: textColor }]} />}
+      <Text style={[styles.label, { color: textColor }]} numberOfLines={1}>
         {label}
       </Text>
     </View>

@@ -1,3 +1,4 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
@@ -19,7 +20,7 @@ import { StatTile } from '../components/StatTile';
 import { deleteSession, getSessionById } from '../db/database';
 import { RootStackParamList } from '../navigation/types';
 import { useProfileStore } from '../store/profileStore';
-import { colors, fonts, spacing } from '../theme';
+import { fonts, spacing } from '../theme';
 import { WorkoutSession } from '../types';
 import { formatDistanceKm, formatDuration, formatPace, formatSessionDateTime, formatSpeed } from '../utils/format';
 import { profileMaxHr } from '../utils/heartRateZones';
@@ -36,6 +37,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'SessionDetails'>;
  * есть экспорт в GPX, для любой удаление с подтверждением.
  */
 export function SessionDetailsScreen({ route, navigation }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   // useState: загруженная тренировка рисуется на экране; пока её нет, крутилка.
   const [session, setSession] = useState<WorkoutSession | null>(null);
   // useState: карточка для снимка существует на экране только пока её снимают, иначе она
@@ -182,6 +185,7 @@ export function SessionDetailsScreen({ route, navigation }: Props) {
 
             <HeartRateChart
               samples={session.hrSamples}
+              maxHr={profile ? profileMaxHr(profile) : null}
               title={session.interval ? `Пульс · работа подсвечена (${describeConfig(session.interval)})` : 'Сохранённый пульс'}
               bands={
                 session.interval
@@ -225,7 +229,7 @@ export function SessionDetailsScreen({ route, navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   caloriesNote: {
     color: colors.textMuted,
     fontFamily: fonts.regular,
@@ -262,4 +266,4 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
   },
-});
+}));

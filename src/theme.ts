@@ -1,53 +1,93 @@
-// Токены оформления: цвета, шрифты, отступы, радиусы. Экраны и компоненты берут
-// значения только отсюда и ничего не хардкодят.
-
-/** Палитра приложения. Тема одна, тёмная. */
-export const colors = {
-  // поверхности
+/** Палитра тёмной темы. */
+const dark = {
   background: '#0A0A0B',
   surface: '#141517',
   surfaceAlt: '#1E1F23',
   border: '#2A2B31',
 
-  // смысловые акценты
-  green: '#2FD673', // готово, успех, включено, точка логотипа
-  accentStart: '#FF8A3D', // начало градиента (оранжевый)
-  accentEnd: '#FF3B5C', // конец градиента (красный)
-  danger: '#FF3B5C', // тревога, активное состояние
-  amber: '#FFB23D', // предупреждение: связь потеряна, поиск GPS
-  blue: '#3E9BFF', // зона 1, низкий пульс, восстановление
-  blueLight: '#63B3FF',
+  green: '#2FD673',
+  accentStart: '#FF8A3D',
+  accentEnd: '#FF3B5C',
+  selection: '#FF3B5C',
+  danger: '#FF3B5C',
+  amber: '#FFB23D',
+  blue: '#3E9BFF',
+  /** Цвета иконок состояний. Одинаковы в обеих темах, чтобы значки не меняли вид со сменой оформления. */
+  iconAmber: '#FFB23D',
+  iconBlue: '#3E9BFF',
+  iconDanger: '#FF3B5C',
 
-  // текст
   textPrimary: '#F4F5F6',
   textSecondary: '#9B9BA3',
-  textMuted: '#6B6C74',
+  textMuted: '#8B8C96',
 
-  // Старые имена. `success` ещё используется в RouteMap, `info` нигде; в новом
-  // коде писать `green` и `blue`.
-  success: '#2FD673',
-  info: '#3E9BFF',
-} as const;
-
-/** Градиенты. `accent` у главных кнопок и акцентов бренда, `blue` сейчас не используется. */
-export const gradients = {
-  accent: [colors.accentStart, colors.accentEnd] as const,
-  blue: [colors.blueLight, colors.blue] as const,
+  successSurface: '#142C20',
+  warningSurface: '#2B2416',
+  dangerSurface: '#331519',
+  infoSurface: '#152232',
+  selectionSurface: '#331519',
+  pauseOverlay: 'rgba(10, 10, 11, 0.94)',
+  mapControl: 'rgba(20, 21, 23, 0.92)',
+  imageOutline: '#FFFFFF1A',
 };
 
-/**
- * Баннеры состояний на экране активной тренировки: тонированный тёмный фон, цветная
- * иконка, яркий заголовок и приглушённый подзаголовок. По варианту на каждую
- * ситуацию из макетов.
- */
-export const banners = {
-  info: { background: '#152232', icon: colors.blue },
-  warning: { background: '#2B2416', icon: colors.amber },
-  danger: { background: '#331519', icon: colors.danger },
-} as const;
+export type ThemeColors = typeof dark;
+export type ThemeScheme = 'dark' | 'light';
+export type ThemePreference = ThemeScheme | 'system';
+
+/** Цвета поверхностей, текста и состояний для обеих тем. */
+export const palettes: Record<ThemeScheme, ThemeColors> = {
+  dark,
+  light: {
+    background: '#F6F5F3',
+    surface: '#FFFFFF',
+    surfaceAlt: '#EBE9E6',
+    border: '#D8D4CF',
+    /** Акцент, выделение и цвета иконок совпадают с тёмной темой; зелёный темнее — яркий плохо читается на белом. */
+    green: '#168A4A',
+    accentStart: '#FF8A3D',
+    accentEnd: '#FF3B5C',
+    selection: '#FF3B5C',
+    danger: '#B01F45',
+    amber: '#754700',
+    blue: '#205DA3',
+    iconAmber: '#FFB23D',
+    iconBlue: '#3E9BFF',
+    iconDanger: '#FF3B5C',
+    textPrimary: '#201D1B',
+    textSecondary: '#534D48',
+    textMuted: '#625C56',
+    successSurface: '#E1F2E9',
+    warningSurface: '#FAEFDA',
+    dangerSurface: '#FBE6EB',
+    infoSurface: '#E5EFFA',
+    selectionSurface: '#FFF0F2',
+    pauseOverlay: 'rgba(246, 245, 243, 0.96)',
+    mapControl: 'rgba(255, 255, 255, 0.94)',
+    imageOutline: '#0000001A',
+  },
+};
+
+/** Фирменный градиент кнопок с белой подписью. */
+export const accentGradient = ['#BA4609', '#B91E50'] as const;
+export const onAccentColor = '#FFFFFF';
+export const onBrightColor = '#20100C';
 
 /** Тон баннера состояния. */
-export type BannerTone = keyof typeof banners;
+export type BannerTone = 'info' | 'warning' | 'danger';
+
+export const THEME_PREFERENCE_FLAG = 'theme_preference';
+
+/** Тёмная тема остаётся исходной для новых и обновлённых установок. */
+export function readThemePreference(value: string | null): ThemePreference {
+  return value === 'light' || value === 'system' ? value : 'dark';
+}
+
+/** При отсутствии системной темы используем исходную палитру приложения. */
+export function resolveThemeScheme(preference: ThemePreference, systemScheme: string | null | undefined): ThemeScheme {
+  if (preference !== 'system') return preference;
+  return systemScheme === 'light' ? 'light' : 'dark';
+}
 
 /**
  * Начертания Manrope. Шрифт задаётся в каждом стиле явно: в RN 0.86 глобальная
@@ -76,11 +116,9 @@ export const radii = {
   sm: 12,
   md: 18,
   lg: 24,
-  // Нажимаемые элементы: кнопки, чипы, сегменты. Решение владельца после
-  // полевого теста: «таблетки» смотрелись слишком мягко, радиус 10 везде.
+  /** Кнопки, чипы и сегменты. */
   button: 10,
-  // Только то, что круглое по геометрии (точки, кольца, круглая кнопка паузы),
-  // и бейджи-ярлыки. Кнопкам этот радиус не давать.
+  /** Круглые элементы и бейджи. */
   pill: 999,
 } as const;
 

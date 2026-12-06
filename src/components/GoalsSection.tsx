@@ -1,7 +1,8 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Text, TextInput, View } from 'react-native';
 import { getFlag, setFlag } from '../db/database';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, radii, spacing } from '../theme';
 import { decodeGoals, encodeGoals, GOALS_FLAG, hasGoals, WeeklyGoals } from '../utils/goals';
 import { SectionCard } from './SectionCard';
 
@@ -19,6 +20,8 @@ const FIELDS: { key: Field; label: string; placeholder: string }[] = [
  * карточка «Эта неделя» в истории.
  */
 export function GoalsSection() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   // useState: значения полей рисуются в TextInput; строки, а не числа, чтобы поле можно
   // было очистить и набирать «1,5».
   const [values, setValues] = useState<Record<Field, string>>({ workouts: '', km: '', zone2Minutes: '' });
@@ -76,7 +79,7 @@ export function GoalsSection() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     gap: spacing.sm,
@@ -108,4 +111,4 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
   },
-});
+}));

@@ -1,7 +1,8 @@
+import { createThemedStyles } from '../themeContext';
 import { useMemo } from 'react';
 import { StyleSheet, Text } from 'react-native';
 import { useProfileStore } from '../store/profileStore';
-import { colors, fonts } from '../theme';
+import { fonts } from '../theme';
 import { HrSample } from '../types';
 import { profileMaxHr } from '../utils/heartRateZones';
 import { zoneBreakdown } from '../utils/zoneTime';
@@ -21,6 +22,7 @@ interface Props {
  * в сессии он не хранится. Если профиль поменять, зоны старых тренировок пересчитаются.
  */
 export function SessionZonesCard({ samples }: Props) {
+  const styles = useStyles();
   const profile = useProfileStore((s) => s.profile);
   const maxHr = profile ? profileMaxHr(profile) : null;
   const zones = useMemo(() => zoneBreakdown(samples, maxHr), [samples, maxHr]);
@@ -50,11 +52,11 @@ export function SessionZonesCard({ samples }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   empty: {
     color: colors.textMuted,
     fontFamily: fonts.regular,
     fontSize: 13,
     lineHeight: 18,
   },
-});
+}));

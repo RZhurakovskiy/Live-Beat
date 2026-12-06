@@ -1,6 +1,7 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { LinearGradient } from 'expo-linear-gradient';
 import { ActivityIndicator, GestureResponderEvent, StyleSheet, Text, TouchableOpacity, ViewStyle } from 'react-native';
-import { colors, fonts, gradients, radii, spacing, typography } from '../theme';
+import { accentGradient, fonts, onAccentColor, radii, spacing, typography } from '../theme';
 
 interface Props {
   label: string;
@@ -16,6 +17,8 @@ interface Props {
  * идёт `loading`, вместо подписи крутилка, и кнопка не нажимается.
  */
 export function GradientButton({ label, onPress, disabled, loading, variant = 'filled', style }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   if (variant === 'outline') {
     return (
       <TouchableOpacity
@@ -24,7 +27,7 @@ export function GradientButton({ label, onPress, disabled, loading, variant = 'f
         disabled={disabled || loading}
         activeOpacity={0.75}
       >
-        {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.outlineLabel}>{label}</Text>}
+        {loading ? <ActivityIndicator color={colors.textPrimary} /> : <Text style={styles.outlineLabel}>{label}</Text>}
       </TouchableOpacity>
     );
   }
@@ -32,18 +35,18 @@ export function GradientButton({ label, onPress, disabled, loading, variant = 'f
   return (
     <TouchableOpacity onPress={onPress} disabled={disabled || loading} activeOpacity={0.85} style={style}>
       <LinearGradient
-        colors={gradients.accent}
+        colors={accentGradient}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 0 }}
         style={[styles.filled, disabled && styles.disabled]}
       >
-        {loading ? <ActivityIndicator color="#fff" /> : <Text style={styles.filledLabel}>{label}</Text>}
+        {loading ? <ActivityIndicator color={onAccentColor} /> : <Text style={styles.filledLabel}>{label}</Text>}
       </LinearGradient>
     </TouchableOpacity>
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   filled: {
     minHeight: 56,
     borderRadius: radii.button,
@@ -56,7 +59,7 @@ const styles = StyleSheet.create({
     opacity: 0.5,
   },
   filledLabel: {
-    color: '#fff',
+    color: onAccentColor,
     fontFamily: fonts.bold,
     fontSize: 17,
     fontWeight: '700',
@@ -73,10 +76,10 @@ const styles = StyleSheet.create({
     borderColor: colors.border,
   },
   outlineLabel: {
-    color: '#fff',
+    color: colors.textPrimary,
     fontFamily: fonts.bold,
     fontSize: typography.body.fontSize,
     fontWeight: '700',
     textAlign: 'center',
   },
-});
+}));

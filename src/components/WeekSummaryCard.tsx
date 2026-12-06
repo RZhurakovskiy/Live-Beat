@@ -1,6 +1,7 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, radii, spacing } from '../theme';
 import { formatTotalTime } from '../utils/format';
 import { GoalProgress } from '../utils/goals';
 import { StatusBadge } from './StatusBadge';
@@ -17,6 +18,8 @@ interface Props {
 
 /** Карточка «Эта неделя» в истории: тренировки, дистанция на улице и общее время. */
 export function WeekSummaryCard({ workouts, distanceMeters, totalSeconds, goals = [], onPress }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <TouchableOpacity style={styles.card} activeOpacity={0.85} onPress={onPress}>
       <View style={styles.head}>
@@ -71,7 +74,7 @@ export function WeekSummaryCard({ workouts, distanceMeters, totalSeconds, goals 
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radii.md,
@@ -170,4 +173,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
   },
-});
+}));

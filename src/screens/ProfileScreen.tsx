@@ -1,13 +1,16 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { ScrollView, StyleSheet } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { ProfileForm } from '../components/ProfileForm';
 import { ScreenHeader } from '../components/ScreenHeader';
 import { ScreenTitle } from '../components/ScreenTitle';
 import type { RootStackScreenProps } from '../navigation/types';
-import { colors, spacing } from '../theme';
+import { spacing } from '../theme';
 
 /** Первый профиль после приветствия. Данные записываются локально на телефоне. */
 export function ProfileScreen({ navigation }: RootStackScreenProps<'Profile'>) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <SafeAreaView style={styles.safe}>
       <ScreenHeader dotColor={colors.green} />
@@ -19,7 +22,7 @@ export function ProfileScreen({ navigation }: RootStackScreenProps<'Profile'>) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: colors.background,
@@ -31,4 +34,4 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.xl,
   },
-});
+}));

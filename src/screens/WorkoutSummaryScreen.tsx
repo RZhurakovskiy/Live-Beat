@@ -1,3 +1,4 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useState } from 'react';
 import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
@@ -14,7 +15,7 @@ import { SplitsCard } from '../components/SplitsCard';
 import { StatTile } from '../components/StatTile';
 import { RootStackScreenProps } from '../navigation/types';
 import { useSessionStore } from '../store/sessionStore';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, radii, spacing } from '../theme';
 import { formatDistanceKm, formatDuration, formatPace, formatSessionDateTime, formatSpeed } from '../utils/format';
 import { describeConfig, workBands } from '../utils/intervals';
 import { recoveryState } from '../utils/recovery';
@@ -22,6 +23,7 @@ import { refreshWeekWidget } from '../widget/widgetTaskHandler';
 import { activityOf } from '../workout/activities';
 import { discardWorkoutDraft, saveWorkoutToHistory } from '../workout/workoutDraft';
 import { useProfileStore } from '../store/profileStore';
+import { profileMaxHr } from '../utils/heartRateZones';
 import { activeFromTotal, formatKcal } from '../utils/calories';
 
 type Props = RootStackScreenProps<'WorkoutSummary'>;
@@ -33,6 +35,8 @@ type Props = RootStackScreenProps<'WorkoutSummary'>;
  * (с подтверждением).
  */
 export function WorkoutSummaryScreen({ route, navigation }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const { session } = route.params;
   const activity = activityOf(session.mode);
   const profile = useProfileStore((s) => s.profile);
@@ -189,6 +193,7 @@ export function WorkoutSummaryScreen({ route, navigation }: Props) {
         {hasHr && session.interval && (
           <HeartRateChart
             samples={session.hrSamples}
+            maxHr={profile ? profileMaxHr(profile) : null}
             title={`Пульс · работа подсвечена (${describeConfig(session.interval)})`}
             bands={workBands(session.interval, session.startedAt, session.pauses ?? [], session.endedAt)}
           />
@@ -208,7 +213,7 @@ export function WorkoutSummaryScreen({ route, navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: colors.background,
@@ -254,4 +259,4 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: 12,
   },
-});
+}));

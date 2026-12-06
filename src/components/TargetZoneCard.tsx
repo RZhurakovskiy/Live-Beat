@@ -1,7 +1,8 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, radii, spacing } from '../theme';
 import { ZONES } from '../utils/heartRateZones';
 import { TargetZonePicker, TargetZoneRange } from './TargetZonePicker';
 
@@ -17,6 +18,8 @@ interface Props {
  * живёт там же, где и используется.
  */
 export function TargetZoneCard({ value, onChange }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   // useState: от него зависит, что нарисовано (выбор зоны и направление шеврона),
   // так что смена обязана перерисовать карточку.
   const [expanded, setExpanded] = useState(false);
@@ -49,7 +52,7 @@ export function TargetZoneCard({ value, onChange }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radii.md,
@@ -83,4 +86,4 @@ const styles = StyleSheet.create({
   body: {
     marginTop: spacing.md,
   },
-});
+}));

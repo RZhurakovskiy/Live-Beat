@@ -1,3 +1,4 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useMemo, useState } from 'react';
@@ -13,7 +14,7 @@ import { listSessionsSince, listSessionSummaries } from '../db/database';
 import { RootStackScreenProps } from '../navigation/types';
 import { useProfileStore } from '../store/profileStore';
 import { useSessionStore } from '../store/sessionStore';
-import { colors, fonts, spacing } from '../theme';
+import { fonts, spacing } from '../theme';
 import { WorkoutSession, WorkoutSessionSummary } from '../types';
 import { formatDistanceKm, formatDuration, formatPace, formatSessionDate, formatSpeed, formatTotalTime } from '../utils/format';
 import { paceEfficiency, personalRecords, weeklyBuckets } from '../utils/progress';
@@ -34,6 +35,8 @@ const WEEKS_SHOWN = 8;
  * Открывается из карточки «Эта неделя» в истории.
  */
 export function StatsScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const profile = useProfileStore((s) => s.profile);
   const withoutSensor = useSessionStore((s) => s.sensorMode === 'withoutSensor');
   // useState: период выбран чипами, тренировки загружаются из базы, и всё это
@@ -252,6 +255,8 @@ function RecordRow({
   value: string;
   at: number;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.recordRow}>
       <Ionicons name={icon} size={18} color={colors.accentStart} />
@@ -264,7 +269,7 @@ function RecordRow({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: colors.background,
@@ -358,4 +363,4 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 19,
   },
-});
+}));

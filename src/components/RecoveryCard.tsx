@@ -1,5 +1,6 @@
+import { createThemedStyles } from '../themeContext';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, spacing, typography } from '../theme';
+import { fonts, spacing, typography } from '../theme';
 import { HrRecovery } from '../types';
 import { RecoveryState } from '../utils/recovery';
 import { SectionCard } from './SectionCard';
@@ -14,6 +15,7 @@ interface Props {
  * На итогах показывает обратный отсчёт и живой пульс, пока идёт замер.
  */
 export function RecoveryCard({ state }: Props) {
+  const styles = useStyles();
   if (state.state === 'unavailable') {
     return (
       <SectionCard label="ПУЛЬС ВОССТАНОВЛЕНИЯ">
@@ -55,7 +57,7 @@ export function RecoveryCard({ state }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -81,4 +83,4 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     marginTop: spacing.xs,
   },
-});
+}));

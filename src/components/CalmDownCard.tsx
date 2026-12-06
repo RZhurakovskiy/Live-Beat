@@ -1,6 +1,7 @@
+import { createThemedStyles } from '../themeContext';
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, spacing, typography } from '../theme';
+import { fonts, spacing, typography } from '../theme';
 import { HrSample } from '../types';
 import { calmDown } from '../utils/calmDown';
 import { SectionCard } from './SectionCard';
@@ -15,6 +16,7 @@ interface Props {
  * карточку не показывает: сравнивать нечего.
  */
 export function CalmDownCard({ samples }: Props) {
+  const styles = useStyles();
   const result = useMemo(() => calmDown(samples), [samples]);
   if (!result) return null;
   const { startBpm, endBpm, delta } = result;
@@ -36,7 +38,7 @@ export function CalmDownCard({ samples }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'baseline',
@@ -62,4 +64,4 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     marginTop: spacing.xs,
   },
-});
+}));

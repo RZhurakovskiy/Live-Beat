@@ -1,26 +1,24 @@
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 import { BatteryTone, batteryInfo } from '../ble/battery';
-import { colors, fonts, spacing } from '../theme';
+import { fonts, spacing } from '../theme';
+import { useTheme } from '../themeContext';
 
 interface Props {
   percent: number | null;
 }
 
-const TONE_COLOR: Record<BatteryTone, string> = {
-  ok: colors.textMuted,
-  low: colors.amber,
-  critical: colors.danger,
-};
+const TONE_COLOR = { ok: 'textMuted', low: 'amber', critical: 'danger' } as const satisfies Record<BatteryTone, string>;
 
 /**
  * Заряд нагрудного ремня под строкой датчика на главной: значок, процент и, когда батарейка
  * садится, подсказка её заменить. Если ремень заряд не отдал, ничего не рисует.
  */
 export function SensorBattery({ percent }: Props) {
+  const { colors } = useTheme();
   const info = batteryInfo(percent);
   if (!info) return null;
-  const color = TONE_COLOR[info.tone];
+  const color = colors[TONE_COLOR[info.tone]];
   const icon = info.tone === 'critical' ? 'battery-dead' : info.percent > 60 ? 'battery-full' : 'battery-half';
 
   return (

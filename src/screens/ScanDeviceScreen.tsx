@@ -1,3 +1,4 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -19,7 +20,7 @@ import { ScreenTitle } from '../components/ScreenTitle';
 import { SignalBars } from '../components/SignalBars';
 import { RootStackScreenProps } from '../navigation/types';
 import { useSessionStore } from '../store/sessionStore';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, radii, spacing } from '../theme';
 
 type Props = RootStackScreenProps<'ScanDevice'>;
 
@@ -39,6 +40,8 @@ type Phase = 'scanning' | 'found' | 'error' | 'bluetooth-off' | 'permission' | '
  * При входе с экрана выбора режима после подключения открывает вкладку «Тренировка».
  */
 export function ScanDeviceScreen({ navigation, route }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   // useState: список, выбор, загрузка и ошибка рисуются на экране.
   const [devices, setDevices] = useState<Found[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -246,7 +249,7 @@ export function ScanDeviceScreen({ navigation, route }: Props) {
       {phase === 'bluetooth-off' && (
         <View style={styles.center}>
           <View style={[styles.errorCircle, { borderColor: colors.amber }]}>
-            <Ionicons name="bluetooth" size={34} color={colors.amber} />
+            <Ionicons name="bluetooth" size={34} color={colors.iconAmber} />
           </View>
           <Text style={styles.errorTitle}>Bluetooth выключен</Text>
           <Text style={styles.centerHint}>
@@ -258,7 +261,7 @@ export function ScanDeviceScreen({ navigation, route }: Props) {
       {phase === 'error' && (
         <View style={styles.center}>
           <View style={styles.errorCircle}>
-            <Ionicons name="alert" size={34} color={colors.danger} />
+            <Ionicons name="alert" size={34} color={colors.iconDanger} />
           </View>
           <Text style={styles.errorTitle}>{error}</Text>
           <Text style={styles.centerHint}>
@@ -335,7 +338,7 @@ export function ScanDeviceScreen({ navigation, route }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: colors.background,
@@ -425,4 +428,4 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: 2,
   },
-});
+}));

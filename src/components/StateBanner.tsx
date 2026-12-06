@@ -1,6 +1,13 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
-import { BannerTone, banners, colors, fonts, spacing } from '../theme';
+import { BannerTone, fonts, spacing } from '../theme';
+
+const TONES = {
+  info: { surface: 'infoSurface', icon: 'iconBlue' },
+  warning: { surface: 'warningSurface', icon: 'iconAmber' },
+  danger: { surface: 'dangerSurface', icon: 'iconDanger' },
+} as const;
 
 interface Props {
   tone: BannerTone;
@@ -14,10 +21,12 @@ interface Props {
  * делать. Показывается по одной за раз, см. BANNERS в ActiveWorkoutScreen.
  */
 export function StateBanner({ tone, title, subtitle, icon }: Props) {
-  const palette = banners[tone];
+  const styles = useStyles();
+  const { colors } = useTheme();
+  const palette = TONES[tone];
   return (
-    <View style={[styles.banner, { backgroundColor: palette.background }]}>
-      <Ionicons name={icon} size={22} color={palette.icon} />
+    <View style={[styles.banner, { backgroundColor: colors[palette.surface] }]}>
+      <Ionicons name={icon} size={22} color={colors[palette.icon]} />
       <View style={{ flex: 1 }}>
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.subtitle}>{subtitle}</Text>
@@ -26,7 +35,7 @@ export function StateBanner({ tone, title, subtitle, icon }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   banner: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -47,4 +56,4 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     marginTop: 1,
   },
-});
+}));

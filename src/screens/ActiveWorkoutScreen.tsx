@@ -1,3 +1,4 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useKeepAwake } from 'expo-keep-awake';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -19,11 +20,11 @@ import { RootStackScreenProps } from '../navigation/types';
 import { useProfileStore } from '../store/profileStore';
 import { usePlannedRouteStore } from '../store/plannedRouteStore';
 import { useSessionStore } from '../store/sessionStore';
-import { BannerTone, colors, fonts, radii, spacing, typography } from '../theme';
+import { BannerTone, fonts, radii, spacing, typography } from '../theme';
 import { computeActiveCalories, formatKcal, totalCalories } from '../utils/calories';
 import { formatDistanceKm, formatDuration, formatPace, formatSpeed } from '../utils/format';
 import { paceSecPerKm, totalRouteDistanceMeters } from '../utils/geo';
-import { getHrZone, NO_ZONE_COLOR, profileMaxHr } from '../utils/heartRateZones';
+import { getHrZone, profileMaxHr } from '../utils/heartRateZones';
 import { generateId } from '../utils/id';
 import { activityOf } from '../workout/activities';
 import { markDraftFinished } from '../workout/workoutDraft';
@@ -75,6 +76,8 @@ const BANNERS: Record<
  * деградацией содержимого.
  */
 export function ActiveWorkoutScreen({ navigation }: Props) {
+  const { colors, scheme } = useTheme();
+  const styles = useStyles();
   useKeepAwake();
   const workout = useSessionStore((s) => s.activeWorkout);
   const startedAt = workout?.startedAt;
@@ -164,7 +167,12 @@ export function ActiveWorkoutScreen({ navigation }: Props) {
   const maxHr = profile ? profileMaxHr(profile) : null;
   const liveBpm = workout?.currentBpm ?? null;
   const zoneResult = maxHr && liveBpm !== null ? getHrZone(liveBpm, maxHr) : null;
-  const zoneColor = zoneResult?.zone?.color ?? (zoneResult ? NO_ZONE_COLOR : colors.accentStart);
+  const zone = zoneResult?.zone;
+  const zoneColor = zone
+    ? scheme === 'light'
+      ? [colors.blue, colors.green, colors.amber, '#8E3B13', colors.danger][zone.index - 1]
+      : zone.color
+    : zoneResult ? colors.textMuted : colors.accentStart;
 
   const targetRange = workout?.targetZoneRange ?? null;
   const currentZoneIndex = zoneResult?.zone?.index ?? 0;
@@ -351,7 +359,7 @@ export function ActiveWorkoutScreen({ navigation }: Props) {
               />
             )
           ) : withSensor ? (
-            <HeartRateChart samples={workout.hrSamples} color={zoneColor} title="Пульс за тренировку" />
+            <HeartRateChart samples={workout.hrSamples} color={zoneColor} maxHr={maxHr} title="Пульс за тренировку" />
           ) : null}
 
           {withSensor && (
@@ -418,7 +426,7 @@ export function ActiveWorkoutScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: colors.background,
@@ -558,4 +566,4 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.sm,
   },
-});
+}));

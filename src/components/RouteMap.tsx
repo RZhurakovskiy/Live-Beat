@@ -1,3 +1,4 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import {
   Camera,
@@ -14,7 +15,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { RoutePoint } from '../types';
 import { routeBounds, FOLLOW_ZOOM, stepZoom } from '../utils/mapView';
 import { PlannedPoint } from '../utils/plannedRoute';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, radii, spacing } from '../theme';
 
 // Бесплатные векторные тайлы OpenFreeMap по данным OSM: без ключей и без Google, чьи
 // сервисы в России работают ненадёжно (tech-stack.md).
@@ -57,6 +58,8 @@ function ControlButton({
   active?: boolean;
   size?: number;
 }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <TouchableOpacity
       accessibilityRole="button"
@@ -76,6 +79,8 @@ function ControlButton({
  * показывается и в карточке, и в окне на весь экран; у каждой своя камера и своё состояние слежения.
  */
 function MapSurface({ route, planned, live = false, fullscreen = false, onExpand, onClose }: SurfaceProps) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const insets = useSafeAreaInsets();
   // useRef, а не useState: это императивная ручка к камере карты, а не данные для
   // отрисовки. Через неё камеру двигают, перерисовывать по ней нечего.
@@ -194,7 +199,7 @@ function MapSurface({ route, planned, live = false, fullscreen = false, onExpand
 
         {first && (
           <Marker id="start" lngLat={first}>
-            <View style={[styles.dot, { backgroundColor: colors.success }]} />
+            <View style={[styles.dot, { backgroundColor: colors.green }]} />
           </Marker>
         )}
         {/* Пока точка одна, старт и текущее положение совпадают: второй маркер лёг бы
@@ -237,6 +242,7 @@ function MapSurface({ route, planned, live = false, fullscreen = false, onExpand
  * карту на весь экран.
  */
 export function RouteMap({ route, title = 'Маршрут', height = 180, planned, live = false }: Props) {
+  const styles = useStyles();
   // useState: окно на весь экран открывается и закрывается кнопкой, от этого зависит отрисовка.
   const [expanded, setExpanded] = useState(false);
 
@@ -271,7 +277,7 @@ export function RouteMap({ route, title = 'Маршрут', height = 180, planne
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radii.md,
@@ -321,11 +327,11 @@ const styles = StyleSheet.create({
   control: {
     alignItems: 'center',
     justifyContent: 'center',
-    backgroundColor: 'rgba(20,21,23,0.82)',
+    backgroundColor: colors.mapControl,
     borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.14)',
+    borderColor: colors.border,
   },
   controlActive: {
     borderColor: colors.accentStart,
   },
-});
+}));

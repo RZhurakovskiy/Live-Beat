@@ -1,7 +1,8 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Circle, Path } from 'react-native-svg';
-import { colors, fonts, spacing } from '../theme';
+import { fonts, spacing } from '../theme';
 import { WorkoutSession } from '../types';
 import { downsample, projectRoute, sparkline, toPath } from '../utils/routeShape';
 import { buildShareCard } from '../workout/shareCard';
@@ -29,6 +30,8 @@ interface Props {
  * (`SessionDetailsScreen`), а на экране её нет.
  */
 export function ShareCard({ session, maxHr }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const card = useMemo(() => buildShareCard(session, maxHr), [session, maxHr]);
 
   const path = useMemo(() => {
@@ -105,7 +108,7 @@ export function ShareCard({ session, maxHr }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   card: {
     width: SHARE_CARD_WIDTH,
     height: SHARE_CARD_HEIGHT,
@@ -202,4 +205,4 @@ const styles = StyleSheet.create({
     fontSize: 10,
     fontWeight: '600',
   },
-});
+}));

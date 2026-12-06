@@ -1,6 +1,7 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, radii, spacing } from '../theme';
 import { WorkoutMode } from '../types';
 import { ACTIVITIES } from '../workout/activities';
 
@@ -15,6 +16,8 @@ interface Props {
  * компактный, а подробности выбранного вида показывает `ModeCard` под сеткой.
  */
 export function ActivityGrid({ selected, onSelect }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.grid}>
       {ACTIVITIES.map((activity) => {
@@ -30,7 +33,7 @@ export function ActivityGrid({ selected, onSelect }: Props) {
             <Ionicons
               name={activity.icon as keyof typeof Ionicons.glyphMap}
               size={20}
-              color={active ? colors.danger : colors.textSecondary}
+              color={active ? colors.selection : colors.textSecondary}
             />
             {/* Подпись плитки не растёт вместе с системным шрифтом: плитка узкая, и
                 подпись «Кроссфит» обрезалась бы многоточием. Если и так не влезла, ужмётся. */}
@@ -50,7 +53,7 @@ export function ActivityGrid({ selected, onSelect }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   grid: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -70,7 +73,7 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   tileActive: {
-    borderColor: colors.danger,
+    borderColor: colors.selection,
   },
   label: {
     color: colors.textSecondary,
@@ -81,4 +84,4 @@ const styles = StyleSheet.create({
   labelActive: {
     color: colors.textPrimary,
   },
-});
+}));

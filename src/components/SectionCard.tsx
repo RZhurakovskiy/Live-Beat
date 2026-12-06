@@ -1,7 +1,8 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { ReactNode } from 'react';
 import { StyleSheet, Text, View, ViewStyle } from 'react-native';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, radii, spacing } from '../theme';
 import { BadgeTone, StatusBadge } from './StatusBadge';
 
 // `active` обводит карточку цветом акцента (выбранный режим тренировки),
@@ -18,15 +19,11 @@ interface Props {
   style?: ViewStyle;
 }
 
-const BORDERS: Record<Variant, string | undefined> = {
-  plain: undefined,
-  active: colors.danger,
-  complete: colors.green,
-};
-
 /** Скруглённый блок-поверхность, из которого собраны все макеты. */
 export function SectionCard({ children, variant = 'plain', label, badge, badgeTone = 'neutral', style }: Props) {
-  const borderColor = BORDERS[variant];
+  const { colors } = useTheme();
+  const styles = useStyles();
+  const borderColor = variant === 'active' ? colors.selection : variant === 'complete' ? colors.green : undefined;
   return (
     <View style={[styles.card, borderColor ? { borderColor, borderWidth: 1.5 } : null, style]}>
       {(label || badge || variant === 'complete') && (
@@ -46,7 +43,7 @@ export function SectionCard({ children, variant = 'plain', label, badge, badgeTo
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radii.md,
@@ -65,4 +62,4 @@ const styles = StyleSheet.create({
     fontWeight: '700',
     letterSpacing: 0.8,
   },
-});
+}));

@@ -1,3 +1,4 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 import { useMemo, useSyncExternalStore } from 'react';
@@ -11,11 +12,12 @@ import {
   subscribeBleLog,
 } from '../ble/bleLog';
 import { RootStackParamList } from '../navigation/types';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, radii, spacing } from '../theme';
+import type { ThemeColors } from '../theme';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'BleLog'>;
 
-function accentFor(message: string): string {
+function accentFor(message: string, colors: ThemeColors): string {
   if (message.startsWith('connected to') || message.startsWith('battery:') || message.startsWith('model:')) {
     return colors.green;
   }
@@ -32,6 +34,8 @@ function accentFor(message: string): string {
  * прямо с телефона. Можно поделиться текстом и очистить.
  */
 export function BleLogScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const entries = useSyncExternalStore(subscribeBleLog, getBleLogEntries);
 
   // Новые сверху: на телефоне интересна всегда последняя строка.
@@ -74,7 +78,7 @@ export function BleLogScreen({ navigation }: Props) {
         }
         renderItem={({ item }) => (
           <View style={styles.row}>
-            <View style={[styles.dot, { backgroundColor: accentFor(item.message) }]} />
+            <View style={[styles.dot, { backgroundColor: accentFor(item.message, colors) }]} />
             <Text style={styles.time}>{new Date(item.ts).toLocaleTimeString('ru-RU')}</Text>
             <Text style={styles.message} selectable>
               {item.message}
@@ -86,7 +90,7 @@ export function BleLogScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: colors.background,
@@ -156,4 +160,4 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
   },
-});
+}));

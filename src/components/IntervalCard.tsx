@@ -1,7 +1,8 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { useEffect, useState } from 'react';
 import { Alert, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { getFlag, setFlag } from '../db/database';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, radii, spacing } from '../theme';
 import { IntervalSettings } from '../types';
 import { formatDuration } from '../utils/format';
 import { describeConfig, isValidConfig, presetConfig, PRESET_TITLES, totalIntervalMs } from '../utils/intervals';
@@ -21,6 +22,8 @@ const MINUTES = [5, 10, 15, 20] as const;
  * тренировкой.
  */
 export function IntervalCard({ value, onChange }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   // useState: шаблоны рисуются чипами; поля своих интервалов строками, чтобы их можно было
   // стирать и набирать; название нового шаблона в поле ввода.
   const [templates, setTemplates] = useState<TimerTemplate[]>([]);
@@ -162,6 +165,7 @@ function Chip({
   onPress: () => void;
   onLongPress?: () => void;
 }) {
+  const styles = useStyles();
   return (
     <TouchableOpacity
       style={[styles.chip, active && styles.chipActive]}
@@ -175,6 +179,8 @@ function Chip({
 }
 
 function Field({ label, value, onChange }: { label: string; value: string; onChange: (text: string) => void }) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.field}>
       <Text style={styles.label}>{label}</Text>
@@ -189,7 +195,7 @@ function Field({ label, value, onChange }: { label: string; value: string; onCha
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   chips: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -204,7 +210,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
   },
   chipActive: {
-    borderColor: colors.danger,
+    borderColor: colors.selection,
   },
   chipLabel: {
     color: colors.textSecondary,
@@ -272,4 +278,4 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '700',
   },
-});
+}));

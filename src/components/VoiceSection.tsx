@@ -1,6 +1,7 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { useEffect, useState } from 'react';
 import { StyleSheet, Switch, Text, TouchableOpacity, View } from 'react-native';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, radii, spacing } from '../theme';
 import { VOICE_INTERVALS, VoiceSettings } from '../utils/voiceCoach';
 import { getVoiceSettings, hasRussianVoice, saveVoiceSettings, say } from '../workout/voiceCoach';
 import { SectionCard } from './SectionCard';
@@ -11,6 +12,8 @@ import { SectionCard } from './SectionCard';
  * включить, и выключить.
  */
 export function VoiceSection() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   // useState: переключатели и выбранный интервал рисуются на экране.
   const [settings, setSettings] = useState<VoiceSettings>(getVoiceSettings);
   // useState: предупреждение про русский голос показывается, только если его точно нет.
@@ -94,7 +97,7 @@ export function VoiceSection() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -164,4 +167,4 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
   },
-});
+}));

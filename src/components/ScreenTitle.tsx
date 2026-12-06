@@ -1,5 +1,6 @@
+import { createThemedStyles } from '../themeContext';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, spacing, typography } from '../theme';
+import { fonts, spacing, typography } from '../theme';
 
 interface Props {
   title: string;
@@ -11,6 +12,7 @@ interface Props {
  * «Настройка», «Поиск датчика», «Режим тренировки», «История».
  */
 export function ScreenTitle({ title, subtitle }: Props) {
+  const styles = useStyles();
   return (
     <View style={styles.wrap}>
       <Text style={styles.title}>{title}</Text>
@@ -19,7 +21,7 @@ export function ScreenTitle({ title, subtitle }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   wrap: {
     gap: spacing.xs + 2,
   },
@@ -33,4 +35,4 @@ const styles = StyleSheet.create({
     fontSize: 14,
     lineHeight: 20,
   },
-});
+}));

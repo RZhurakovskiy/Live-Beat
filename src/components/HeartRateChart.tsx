@@ -1,14 +1,21 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Path, Rect, Stop } from 'react-native-svg';
 import { HrSample } from '../types';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, radii, spacing } from '../theme';
+import { getHrZone } from '../utils/heartRateZones';
 
 interface Props {
   samples: HrSample[];
   title?: string;
   height?: number;
   color?: string;
+  /**
+   * Максимальный пульс. Если задан, каждый отрезок линии красится в цвет зоны, в которой
+   * был пульс в тот момент; `color` тогда не используется.
+   */
+  maxHr?: number | null;
   /**
    * Отрезки времени, подсвеченные полосами под линией: работа интервального таймера.
    * Настенное время, как у показаний.
@@ -17,6 +24,20 @@ interface Props {
 }
 
 const VIEW_WIDTH = 300;
+
+/**
+ * Цвет зоны пульса для линий и подписей. В светлой теме цвета темнее, чтобы читались
+ * на белом; в тёмной это цвет самой зоны.
+ */
+export function zoneLineColor(
+  zoneIndex: number,
+  scheme: 'dark' | 'light',
+  colors: { blue: string; green: string; amber: string; danger: string },
+  darkColor: string,
+): string {
+  if (scheme !== 'light') return darkColor;
+  return [colors.blue, colors.green, colors.amber, '#8E3B13', colors.danger][zoneIndex - 1];
+}
 
 /** Линия пульса и заливка под ней в координатах SVG. Меньше двух точек: `null`. */
 function buildPaths(samples: HrSample[], width: number, height: number) {
@@ -38,6 +59,55 @@ function buildPaths(samples: HrSample[], width: number, height: number) {
   const areaPath = `${linePath} L ${points[points.length - 1].x.toFixed(1)} ${height} L 0 ${height} Z`;
 
   return { linePath, areaPath };
+}
+
+/** Участок линии одного цвета: путь и заливка под ним. */
+interface ColoredRun {
+  color: string;
+  linePath: string;
+  areaPath: string;
+}
+
+/**
+ * Режет линию на участки по зонам пульса. Отрезок между двумя показаниями берёт зону
+ * второго, соседние участки делят общую точку, поэтому линия остаётся сплошной.
+ */
+function buildZoneRuns(
+  samples: HrSample[],
+  width: number,
+  height: number,
+  colorOf: (bpm: number) => string,
+): ColoredRun[] {
+  if (samples.length < 2) return [];
+  const bpmValues = samples.map((s) => s.bpm);
+  const minBpm = Math.min(...bpmValues);
+  const range = Math.max(Math.max(...bpmValues) - minBpm, 1);
+  const padding = 6;
+  const pts = samples.map((sample, i) => ({
+    x: (i / (samples.length - 1)) * width,
+    y: padding + (1 - (sample.bpm - minBpm) / range) * (height - padding * 2),
+  }));
+  const fmt = (p: { x: number; y: number }) => `${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
+
+  const runs: ColoredRun[] = [];
+  let start = 0;
+  let color = colorOf(samples[1].bpm);
+  const close = (from: number, to: number, c: string) => {
+    const slice = pts.slice(from, to + 1);
+    const line = slice.map((p, i) => `${i === 0 ? 'M' : 'L'} ${fmt(p)}`).join(' ');
+    const area = `${line} L ${slice[slice.length - 1].x.toFixed(1)} ${height} L ${slice[0].x.toFixed(1)} ${height} Z`;
+    runs.push({ color: c, linePath: line, areaPath: area });
+  };
+  for (let i = 2; i < samples.length; i++) {
+    const c = colorOf(samples[i].bpm);
+    if (c !== color) {
+      close(start, i - 1, color);
+      start = i - 1;
+      color = c;
+    }
+  }
+  close(start, samples.length - 1, color);
+  return runs;
 }
 
 /**
@@ -64,10 +134,22 @@ export function HeartRateChart({
   samples,
   title = 'Пульс за тренировку',
   height = 120,
-  color = colors.accentStart,
+  color: customColor,
+  maxHr,
   bands,
 }: Props) {
+  const { colors, scheme } = useTheme();
+  const color = customColor ?? colors.accentStart;
+  const styles = useStyles();
   const paths = useMemo(() => buildPaths(samples, VIEW_WIDTH, height), [samples, height]);
+  const zoneRuns = useMemo(() => {
+    if (!maxHr) return null;
+    const colorOf = (bpm: number) => {
+      const { zone } = getHrZone(bpm, maxHr);
+      return zone ? zoneLineColor(zone.index, scheme, colors, zone.color) : colors.textMuted;
+    };
+    return buildZoneRuns(samples, VIEW_WIDTH, height, colorOf);
+  }, [maxHr, samples, height, colors, scheme]);
   const bandRects = useMemo(() => {
     if (!bands?.length || samples.length < 2) return [];
     return bands
@@ -94,8 +176,21 @@ export function HeartRateChart({
             {bandRects.map((r, i) => (
               <Rect key={i} x={r.x} y={0} width={r.width} height={height} fill={colors.danger} opacity={0.12} />
             ))}
-            <Path d={paths.areaPath} fill="url(#hrFill)" stroke="none" />
-            <Path d={paths.linePath} fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+            {zoneRuns ? (
+              <>
+                {zoneRuns.map((r, i) => (
+                  <Path key={`a${i}`} d={r.areaPath} fill={r.color} fillOpacity={0.16} stroke="none" />
+                ))}
+                {zoneRuns.map((r, i) => (
+                  <Path key={`l${i}`} d={r.linePath} fill="none" stroke={r.color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+                ))}
+              </>
+            ) : (
+              <>
+                <Path d={paths.areaPath} fill="url(#hrFill)" stroke="none" />
+                <Path d={paths.linePath} fill="none" stroke={color} strokeWidth={3} strokeLinecap="round" strokeLinejoin="round" />
+              </>
+            )}
           </Svg>
         ) : (
           <View style={styles.empty}>
@@ -107,7 +202,7 @@ export function HeartRateChart({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   card: {
     backgroundColor: colors.surface,
     borderRadius: radii.md,
@@ -130,4 +225,4 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: 12,
   },
-});
+}));

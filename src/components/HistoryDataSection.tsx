@@ -1,8 +1,9 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { exportHistory, importHistory } from '../data/historyTransfer';
-import { colors, fonts, spacing } from '../theme';
+import { fonts, spacing } from '../theme';
 import { pluralRu } from '../utils/format';
 import { SectionCard } from './SectionCard';
 
@@ -14,6 +15,7 @@ const trainings = (n: number) => pluralRu(n, 'тренировка', 'трени
  * после которой приложение ставится только начисто.
  */
 export function HistoryDataSection() {
+  const styles = useStyles();
   // useState: пока идёт выгрузка или загрузка, кнопки заблокированы и крутится индикатор.
   const [busy, setBusy] = useState<'export' | 'import' | null>(null);
 
@@ -83,6 +85,8 @@ interface RowProps {
 
 /** Строка-действие секции: иконка, название, пояснение, справа индикатор или шеврон. */
 function Row({ icon, title, description, loading, disabled, onPress }: RowProps) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <TouchableOpacity style={styles.row} activeOpacity={0.85} disabled={disabled} onPress={onPress}>
       <Ionicons name={icon} size={20} color={colors.textSecondary} />
@@ -99,7 +103,7 @@ function Row({ icon, title, description, loading, disabled, onPress }: RowProps)
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -126,4 +130,4 @@ const styles = StyleSheet.create({
     height: 1,
     backgroundColor: colors.border,
   },
-});
+}));

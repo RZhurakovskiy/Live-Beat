@@ -1,6 +1,7 @@
+import { createThemedStyles } from '../themeContext';
 import { StyleSheet, Text, View } from 'react-native';
 import { appBuildNumber, appVersion } from '../appInfo';
-import { colors, spacing, typography } from '../theme';
+import { spacing, typography } from '../theme';
 import { SectionCard } from './SectionCard';
 
 const rows = [
@@ -11,6 +12,7 @@ const rows = [
 
 /** Сведения о версии LiveBeat и хранении данных на устройстве. */
 export function AboutAppSection() {
+  const styles = useStyles();
   return (
     <SectionCard>
       <Text accessibilityRole="header" style={styles.title}>О приложении</Text>
@@ -32,7 +34,7 @@ export function AboutAppSection() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   title: {
     ...typography.heading,
     color: colors.textPrimary,
@@ -64,4 +66,4 @@ const styles = StyleSheet.create({
     paddingTop: spacing.md,
     gap: spacing.xs,
   },
-});
+}));

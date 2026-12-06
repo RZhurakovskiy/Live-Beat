@@ -1,3 +1,4 @@
+import { createThemedStyles } from '../themeContext';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, AppState, Linking, ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
@@ -23,7 +24,7 @@ import {
 } from '../location/backgroundLocation';
 import { TabScreenProps } from '../navigation/types';
 import { useSessionStore } from '../store/sessionStore';
-import { colors, fonts, spacing } from '../theme';
+import { fonts, spacing } from '../theme';
 import { IntervalSettings, WorkoutMode } from '../types';
 import { isValidConfig, presetConfig } from '../utils/intervals';
 import { activityOf } from '../workout/activities';
@@ -40,6 +41,7 @@ const OUTDOOR_FOOTER: Record<LocationReadiness, { text: string; tone: 'ok' | 'wa
  * Вкладка «Тренировка»: выбор вида, целевая зона при подключённом датчике и старт.
  */
 export function HomeScreen({ navigation }: Props) {
+  const styles = useStyles();
   // useState: всё это видно на экране (выбранный режим, зона, загрузка на кнопке,
   // строка датчика, футер карточки вида с GPS), смена обязана его перерисовать.
   const [mode, setMode] = useState<WorkoutMode>('treadmill');
@@ -196,7 +198,7 @@ export function HomeScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: colors.background,
@@ -232,4 +234,4 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: 12,
   },
-});
+}));

@@ -1,8 +1,9 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
 import { Keyboard, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native';
 import { useProfileStore } from '../store/profileStore';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, radii, spacing } from '../theme';
 import { isValidHeightCm, type Gender, type UserProfile } from '../types';
 import { estimateMaxHr, isValidMaxHr, MAX_MAX_HR, MIN_MAX_HR } from '../utils/heartRateZones';
 import { GradientButton } from './GradientButton';
@@ -36,6 +37,8 @@ function draftFromProfile(profile: UserProfile | null): Draft {
 
 /** Общая форма профиля. При первом запуске сохраняется кнопкой, в настройках по уходу из поля. */
 export function ProfileForm({ onComplete }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const onboarding = onComplete !== undefined;
   const profile = useProfileStore((state) => state.profile);
   const updateProfile = useProfileStore((state) => state.updateProfile);
@@ -199,7 +202,7 @@ export function ProfileForm({ onComplete }: Props) {
                   disabled={saving}
                   onPress={() => handleGenderChange(value)}
                 >
-                  {checked ? <Ionicons accessible={false} name="checkmark" size={16} color={colors.green} /> : null}
+                  {checked ? <Ionicons accessible={false} name="checkmark" size={16} color={colors.accentStart} /> : null}
                   <Text style={styles.segmentLabel}>{value === 'male' ? 'Мужской' : 'Женский'}</Text>
                 </TouchableOpacity>
               );
@@ -221,7 +224,7 @@ export function ProfileForm({ onComplete }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   form: { gap: spacing.lg },
   row: {
     flexDirection: 'row',
@@ -274,7 +277,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderColor: 'transparent',
   },
-  selected: { borderColor: colors.green },
+  selected: { borderColor: colors.accentStart },
   segmentLabel: {
     flexShrink: 1,
     textAlign: 'center',
@@ -282,4 +285,4 @@ const styles = StyleSheet.create({
     fontFamily: fonts.semibold,
     fontSize: 14,
   },
-});
+}));

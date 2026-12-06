@@ -1,6 +1,7 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, radii, spacing } from '../theme';
 
 interface Props {
   icon: keyof typeof Ionicons.glyphMap;
@@ -10,6 +11,8 @@ interface Props {
 
 /** Плитка показателя: иконка, крупное значение и подпись. */
 export function StatTile({ icon, value, label }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.tile}>
       <Ionicons name={icon} size={16} color={colors.textSecondary} style={styles.icon} />
@@ -19,7 +22,7 @@ export function StatTile({ icon, value, label }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   tile: {
     flex: 1,
     backgroundColor: colors.surface,
@@ -44,4 +47,4 @@ const styles = StyleSheet.create({
     fontSize: 11,
     fontWeight: '600',
   },
-});
+}));

@@ -1,7 +1,8 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef } from 'react';
 import { Animated, Easing, StyleSheet, View } from 'react-native';
-import { colors, radii } from '../theme';
+import { radii } from '../theme';
 
 const SIZE = 180;
 const RINGS = 3;
@@ -12,6 +13,8 @@ const CYCLE_MS = 2400;
  * системную крутилку, которая стояла на экране раньше.
  */
 export function ScanPulse() {
+  const { colors } = useTheme();
+  const styles = useStyles();
   // useRef, а не useState: по Animated.Value на кольцо, одни и те же на всех рендерах,
   // иначе анимация перезапускалась бы с каждой перерисовкой. Перерисовка не нужна,
   // кольца двигает нативный драйвер.
@@ -57,7 +60,7 @@ export function ScanPulse() {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   wrap: {
     width: SIZE,
     height: SIZE,
@@ -81,4 +84,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

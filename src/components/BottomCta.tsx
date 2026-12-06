@@ -1,5 +1,6 @@
+import { createThemedStyles } from '../themeContext';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, spacing } from '../theme';
+import { fonts, spacing } from '../theme';
 import { GradientButton } from './GradientButton';
 
 interface Props {
@@ -31,6 +32,7 @@ export function BottomCta({
   onSecondaryPress,
   footer,
 }: Props) {
+  const styles = useStyles();
   return (
     <View style={styles.wrap}>
       <GradientButton label={label} onPress={onPress} disabled={disabled} loading={loading} variant={variant} />
@@ -42,7 +44,7 @@ export function BottomCta({
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   wrap: {
     gap: spacing.sm,
   },
@@ -53,4 +55,4 @@ const styles = StyleSheet.create({
     textAlign: 'center',
     marginTop: spacing.xs,
   },
-});
+}));

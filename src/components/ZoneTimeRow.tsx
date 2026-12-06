@@ -1,5 +1,6 @@
+import { createThemedStyles } from '../themeContext';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, spacing } from '../theme';
+import { fonts, spacing } from '../theme';
 import { formatDuration } from '../utils/format';
 
 interface Props {
@@ -20,6 +21,7 @@ interface Props {
  * по-прежнему две, так что карточка не стала выше.
  */
 export function ZoneTimeRow({ index, label, color, seconds, percent }: Props) {
+  const styles = useStyles();
   return (
     <View style={styles.row}>
       <Text style={styles.name}>
@@ -37,7 +39,7 @@ export function ZoneTimeRow({ index, label, color, seconds, percent }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   row: {
     gap: spacing.xs + 2,
   },
@@ -75,4 +77,4 @@ const styles = StyleSheet.create({
     fontFamily: fonts.medium,
     fontSize: 12,
   },
-});
+}));

@@ -1,6 +1,7 @@
+import { createThemedStyles } from '../themeContext';
 import { useMemo } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, spacing } from '../theme';
+import { fonts, spacing } from '../theme';
 import { WorkoutSession } from '../types';
 import { formatDuration, formatPace, formatSpeed } from '../utils/format';
 import { computeSplits } from '../utils/splits';
@@ -21,6 +22,7 @@ interface Props {
  * ничего не добавляет к общему темпу.
  */
 export function SplitsCard({ session }: Props) {
+  const styles = useStyles();
   const activity = activityOf(session.mode);
   const step = activity.splitMeters;
   const showsSpeed = activity.speed === 'speed';
@@ -74,7 +76,7 @@ export function SplitsCard({ session }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -109,4 +111,4 @@ const styles = StyleSheet.create({
     fontSize: 12,
     marginTop: spacing.xs,
   },
-});
+}));

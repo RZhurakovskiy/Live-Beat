@@ -1,7 +1,8 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, Text, Vibration, View } from 'react-native';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, palettes, radii, spacing } from '../theme';
 
 const SIZE = 84;
 /** Сколько держать кнопку, чтобы она сработала, мс. */
@@ -19,6 +20,8 @@ interface Props {
  * никакой обратной связи на экране, на который смотрят на бегу.
  */
 export function HoldButton({ label, icon, onHold }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   // useRef, а не useState: Animated.Value должен жить всё время жизни кнопки. Созданный
   // в рендере, он пересоздавался бы на каждой перерисовке, и анимация рвалась бы.
   // Перерисовка ему и не нужна: круг он двигает сам, на нативном драйвере.
@@ -75,7 +78,7 @@ export function HoldButton({ label, icon, onHold }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   wrap: {
     alignItems: 'center',
     gap: spacing.md,
@@ -93,7 +96,7 @@ const styles = StyleSheet.create({
     borderRadius: radii.pill,
     borderWidth: 1.5,
     borderColor: colors.danger,
-    backgroundColor: 'rgba(255, 59, 92, 0.12)',
+    backgroundColor: colors.dangerSurface,
     alignItems: 'center',
     justifyContent: 'center',
     overflow: 'hidden',
@@ -103,6 +106,6 @@ const styles = StyleSheet.create({
     width: SIZE,
     height: SIZE,
     borderRadius: radii.pill,
-    backgroundColor: colors.danger,
+    backgroundColor: palettes.dark.danger,
   },
-});
+}));

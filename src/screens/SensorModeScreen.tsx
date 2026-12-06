@@ -1,3 +1,4 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -6,7 +7,7 @@ import { ScreenHeader } from '../components/ScreenHeader';
 import { ScreenTitle } from '../components/ScreenTitle';
 import type { RootStackScreenProps } from '../navigation/types';
 import { useSessionStore } from '../store/sessionStore';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, radii, spacing } from '../theme';
 import type { SensorMode } from '../types';
 
 const OPTIONS = [
@@ -26,6 +27,8 @@ const OPTIONS = [
 
 /** Позволяет выбрать использование пульсометра перед выбором вида тренировки. */
 export function SensorModeScreen({ navigation }: RootStackScreenProps<'SensorMode'>) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const setSensorMode = useSessionStore((state) => state.setSensorMode);
 
   /** Открывает подключение датчика, если оно нужно для выбранного варианта. */
@@ -81,7 +84,7 @@ export function SensorModeScreen({ navigation }: RootStackScreenProps<'SensorMod
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: colors.background,
@@ -156,4 +159,4 @@ const styles = StyleSheet.create({
     fontSize: 13,
     lineHeight: 18,
   },
-});
+}));

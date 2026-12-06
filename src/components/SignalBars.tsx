@@ -1,6 +1,5 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { StyleSheet, View } from 'react-native';
-import { colors } from '../theme';
-
 const BARS = 4;
 
 /**
@@ -21,7 +20,9 @@ interface Props {
 }
 
 /** Уровень сигнала датчика четырьмя полосками, как у сотовой связи. */
-export function SignalBars({ rssi, color = colors.green }: Props) {
+export function SignalBars({ rssi, color }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   const filled = barsForRssi(rssi);
   return (
     <View style={styles.row}>
@@ -31,7 +32,7 @@ export function SignalBars({ rssi, color = colors.green }: Props) {
           style={[
             styles.bar,
             { height: 5 + index * 3 },
-            index < filled ? { backgroundColor: color } : styles.barEmpty,
+            index < filled ? { backgroundColor: color ?? colors.green } : styles.barEmpty,
           ]}
         />
       ))}
@@ -39,7 +40,7 @@ export function SignalBars({ rssi, color = colors.green }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'flex-end',
@@ -52,4 +53,4 @@ const styles = StyleSheet.create({
   barEmpty: {
     backgroundColor: colors.border,
   },
-});
+}));

@@ -1,3 +1,4 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useFocusEffect } from '@react-navigation/native';
 import { useCallback, useMemo, useState } from 'react';
@@ -11,7 +12,7 @@ import { WeekSummaryCard } from '../components/WeekSummaryCard';
 import { getFlag, listSessionsSince, listSessionSummaries } from '../db/database';
 import { TabScreenProps } from '../navigation/types';
 import { useProfileStore } from '../store/profileStore';
-import { colors, fonts, radii, spacing } from '../theme';
+import { fonts, radii, spacing } from '../theme';
 import { WorkoutMode, WorkoutSession, WorkoutSessionSummary } from '../types';
 import {
   formatDistanceKm,
@@ -37,6 +38,8 @@ type Filter = 'all' | WorkoutMode;
  * по режиму и плоский список тренировок. Строка открывает детали тренировки.
  */
 export function HistoryScreen({ navigation }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   // useState: список и фильтр рисуются на экране.
   const [sessions, setSessions] = useState<WorkoutSessionSummary[]>([]);
   const [filter, setFilter] = useState<Filter>('all');
@@ -146,7 +149,7 @@ export function HistoryScreen({ navigation }: Props) {
                   <Ionicons
                     name={activity.icon as keyof typeof Ionicons.glyphMap}
                     size={18}
-                    color={outdoor ? colors.green : colors.blue}
+                    color={outdoor ? colors.green : colors.iconBlue}
                   />
                 </View>
                 <View style={{ flex: 1 }}>
@@ -180,7 +183,7 @@ export function HistoryScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   safe: {
     flex: 1,
     backgroundColor: colors.background,
@@ -285,4 +288,4 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '700',
   },
-});
+}));

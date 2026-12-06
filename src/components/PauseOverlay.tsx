@@ -1,6 +1,7 @@
+import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, spacing, typography } from '../theme';
+import { fonts, spacing, typography } from '../theme';
 import { GradientButton } from './GradientButton';
 
 interface Props {
@@ -18,6 +19,8 @@ interface Props {
  * закончить одним случайным нажатием.
  */
 export function PauseOverlay({ elapsed, description = 'Пульс и маршрут сейчас не записываются.', onResume, onFinish, finishing }: Props) {
+  const { colors } = useTheme();
+  const styles = useStyles();
   return (
     <View style={styles.overlay}>
       <View style={styles.card}>
@@ -37,14 +40,14 @@ export function PauseOverlay({ elapsed, description = 'Пульс и маршр�
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   overlay: {
     position: 'absolute',
     top: 0,
     left: 0,
     right: 0,
     bottom: 0,
-    backgroundColor: 'rgba(10, 10, 11, 0.94)',
+    backgroundColor: colors.pauseOverlay,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: spacing.lg,
@@ -84,4 +87,4 @@ const styles = StyleSheet.create({
     width: '100%',
     gap: spacing.sm,
   },
-});
+}));

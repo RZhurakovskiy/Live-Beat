@@ -1,5 +1,6 @@
+import { createThemedStyles } from '../themeContext';
 import { StyleSheet, Text, View } from 'react-native';
-import { colors, fonts, spacing } from '../theme';
+import { fonts, spacing } from '../theme';
 import { WeekBucket } from '../utils/progress';
 
 const MAX_HEIGHT = 96;
@@ -21,6 +22,7 @@ function labelOf(week: WeekBucket): string {
 
 /** Столбики по неделям для статистики, текущая неделя выделена. */
 export function WeeklyBars({ weeks, metric }: Props) {
+  const styles = useStyles();
   const peak = Math.max(...weeks.map((w) => valueOf(w, metric)), 0);
 
   return (
@@ -53,7 +55,7 @@ export function WeeklyBars({ weeks, metric }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const useStyles = createThemedStyles((colors) => StyleSheet.create({
   wrap: {
     gap: spacing.md,
   },
@@ -96,4 +98,4 @@ const styles = StyleSheet.create({
     fontFamily: fonts.regular,
     fontSize: 12,
   },
-});
+}));
