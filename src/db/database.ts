@@ -419,9 +419,10 @@ async function writeSession(db: SQLite.SQLiteDatabase, session: WorkoutSession):
   await db.runAsync(
     `INSERT INTO sessions (id, mode, started_at, ended_at, duration_sec, avg_hr, max_hr, min_hr, distance_meters, avg_pace_sec_per_km, hr_samples, route, calories_kcal, pauses, recovery_from_bpm, recovery_to_bpm, interval_config, profile_id)
      VALUES ($id, $mode, $startedAt, $endedAt, $durationSec, $avgHr, $maxHr, $minHr, $distanceMeters, $avgPaceSecPerKm, $hrSamples, $route, $caloriesKcal, $pauses, $recoveryFrom, $recoveryTo, $interval,
-       (SELECT CAST(value AS INTEGER) FROM app_flags WHERE key = '${ACTIVE_PROFILE_FLAG}'))`,
+       COALESCE($profileId, (SELECT CAST(value AS INTEGER) FROM app_flags WHERE key = '${ACTIVE_PROFILE_FLAG}')))`,
     {
       $id: session.id,
+      $profileId: session.profileId ?? null,
       $mode: session.mode,
       $startedAt: session.startedAt,
       $endedAt: session.endedAt,
@@ -536,6 +537,13 @@ export async function listSessionIds(): Promise<string[]> {
   const db = await getDb();
   const rows = await db.getAllAsync<{ id: string }>('SELECT id FROM sessions');
   return rows.map((r) => r.id);
+}
+
+/** Все тренировки всех профилей целиком, от новых к старым: для выгрузки всей семьи в файл. */
+export async function listAllSessions(): Promise<WorkoutSession[]> {
+  const db = await getDb();
+  const rows = await db.getAllAsync<SessionRow>('SELECT * FROM sessions ORDER BY started_at DESC');
+  return rows.map(rowToSession);
 }
 
 /** Одна тренировка целиком или `null`, если её нет (например, уже удалили). */

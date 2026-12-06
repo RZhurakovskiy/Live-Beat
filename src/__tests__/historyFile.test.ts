@@ -8,6 +8,8 @@ import {
   historyFileName,
   parseHistoryFile,
   planImport,
+  resolveImportProfiles,
+  type HistoryProfile,
 } from '../utils/historyFile';
 
 const T0 = 1_700_000_000_000;
@@ -38,20 +40,22 @@ function session(id: string, extra: Partial<WorkoutSession> = {}): WorkoutSessio
 }
 
 const PROFILE = { weightKg: 80, age: 35, gender: 'male' as const };
+const REC = { ...PROFILE, id: 3, name: 'Роман', color: '#FF8A3D', sortOrder: 0 };
 
 describe('buildHistoryFile / parseHistoryFile', () => {
   it('round-trips sessions and profile unchanged', () => {
     const sessions = [session('a'), session('b', { mode: 'treadmill', route: undefined, distanceMeters: undefined })];
-    const parsed = parseHistoryFile(buildHistoryFile(sessions, PROFILE, T0));
+    const parsed = parseHistoryFile(buildHistoryFile(sessions, [REC], T0));
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
     expect(parsed.sessions).toEqual(sessions);
-    expect(parsed.profile).toEqual(PROFILE);
+    expect(parsed.profiles).toEqual([{ id: 3, name: 'Роман', color: '#FF8A3D', ...PROFILE }]);
+    expect(parsed.legacyProfile).toBeNull();
     expect(parsed.skipped).toBe(0);
   });
 
   it('writes the format tag and version', () => {
-    const raw = JSON.parse(buildHistoryFile([], null, T0));
+    const raw = JSON.parse(buildHistoryFile([], [], T0));
     expect(raw.format).toBe(HISTORY_FORMAT);
     expect(raw.version).toBe(HISTORY_VERSION);
     expect(raw.exportedAt).toBe(T0);
@@ -76,7 +80,7 @@ describe('buildHistoryFile / parseHistoryFile', () => {
     const json = JSON.stringify({
       format: HISTORY_FORMAT,
       version: HISTORY_VERSION,
-      profile: null,
+      profiles: [],
       sessions: [session('good'), { id: 'broken' }, null, session('bad-mode', { mode: 'swimming' as never })],
     });
     const parsed = parseHistoryFile(json);
@@ -124,7 +128,7 @@ describe('decodeSession, fields added after version 1', () => {
       pauses: [{ start: T0 + 10_000, end: T0 + 20_000 }],
       recovery: { fromBpm: 160, toBpm: 128 },
     });
-    const parsed = parseHistoryFile(buildHistoryFile([withExtras], null, T0));
+    const parsed = parseHistoryFile(buildHistoryFile([withExtras], [], T0));
     expect(parsed.ok && parsed.sessions[0]).toEqual(withExtras);
   });
 
@@ -136,7 +140,7 @@ describe('decodeSession, fields added after version 1', () => {
       avgPaceSecPerKm: undefined,
       interval: { preset: 'custom', workSec: 40, restSec: 20, rounds: 5 },
     });
-    const parsed = parseHistoryFile(buildHistoryFile([crossfit], null, T0));
+    const parsed = parseHistoryFile(buildHistoryFile([crossfit], [], T0));
     expect(parsed.ok && parsed.sessions[0]).toEqual(crossfit);
   });
 
@@ -187,9 +191,9 @@ describe('decodeProfile', () => {
 describe('round trip of optional profile fields', () => {
   it('preserves height and maximum pulse through export and import', () => {
     const profile = { ...PROFILE, heightCm: 178.5, maxHrBpm: 188 };
-    const parsed = parseHistoryFile(buildHistoryFile([], profile, 1_700_000_000_000));
+    const parsed = parseHistoryFile(buildHistoryFile([], [{ ...REC, ...profile }], 1_700_000_000_000));
     if (!parsed.ok) throw new Error('file should parse');
-    expect(parsed.profile).toEqual(profile);
+    expect(parsed.profiles[0]).toMatchObject(profile);
   });
 });
 
@@ -218,5 +222,89 @@ describe('historyFileName', () => {
   it('puts the local date into the name', () => {
     const name = historyFileName(new Date(2026, 8, 30, 21, 0).getTime());
     expect(name).toBe('livebeat-history-2026-09-30.json');
+  });
+});
+
+describe('format versions', () => {
+  const v1 = (extra: object = {}) =>
+    JSON.stringify({ format: HISTORY_FORMAT, version: 1, exportedAt: T0, profile: PROFILE, sessions: [session('a')], ...extra });
+
+  it('reads an old v1 file: one anonymous profile, sessions without owners', () => {
+    const parsed = parseHistoryFile(v1());
+    if (!parsed.ok) throw new Error('file should parse');
+    expect(parsed.profiles).toEqual([]);
+    expect(parsed.legacyProfile).toEqual(PROFILE);
+    expect(parsed.sessions.map((s) => s.id)).toEqual(['a']);
+    expect(parsed.sessions[0].profileId).toBeUndefined();
+  });
+
+  it('v1 file without a profile still parses', () => {
+    const parsed = parseHistoryFile(v1({ profile: null }));
+    if (!parsed.ok) throw new Error('file should parse');
+    expect(parsed.legacyProfile).toBeNull();
+  });
+
+  it('keeps the owner of each session in a v2 file', () => {
+    const json = buildHistoryFile([session('a', { profileId: 3 }), session('b', { profileId: 4 })], [REC], T0);
+    const parsed = parseHistoryFile(json);
+    if (!parsed.ok) throw new Error('file should parse');
+    expect(parsed.sessions.map((s) => s.profileId)).toEqual([3, 4]);
+  });
+
+  it('writes the current version and refuses the next one', () => {
+    expect(HISTORY_VERSION).toBe(2);
+    const next = JSON.stringify({ format: HISTORY_FORMAT, version: 3, profiles: [], sessions: [] });
+    expect(parseHistoryFile(next)).toEqual({ ok: false, error: 'newer-version' });
+  });
+
+  it('drops file profiles without a name or id and duplicates of an id', () => {
+    const json = JSON.stringify({
+      format: HISTORY_FORMAT,
+      version: 2,
+      profiles: [
+        { ...PROFILE, id: 1, name: 'Настя', color: '#5AC8FA' },
+        { ...PROFILE, id: 1, name: 'Двойник' },
+        { ...PROFILE, id: 2, name: '  ' },
+        { ...PROFILE, name: 'Без номера' },
+        { ...PROFILE, id: 5, name: 'Лиза', color: 'red' },
+      ],
+      sessions: [],
+    });
+    const parsed = parseHistoryFile(json);
+    if (!parsed.ok) throw new Error('file should parse');
+    expect(parsed.profiles.map((p) => p.name)).toEqual(['Настя', 'Лиза']);
+    expect(parsed.profiles[1].color).toBe('#FF8A3D');
+  });
+});
+
+describe('resolveImportProfiles', () => {
+  const hp = (id: number, name: string): HistoryProfile => ({ ...PROFILE, id, name, color: '#FF8A3D' });
+
+  it('merges a profile with the same name, ignoring case', () => {
+    const map = resolveImportProfiles([hp(1, 'настя')], [{ id: 9, name: 'Настя' }, { id: 8, name: 'Я' }], 8, 7);
+    expect(map.get(1)).toEqual({ kind: 'existing', profileId: 9 });
+  });
+
+  it('sends a single unmatched profile into the active one', () => {
+    const map = resolveImportProfiles([hp(1, 'Лиза')], [{ id: 8, name: 'Я' }], 8, 7);
+    expect(map.get(1)).toEqual({ kind: 'active' });
+  });
+
+  it('creates profiles for several unmatched ones', () => {
+    const map = resolveImportProfiles([hp(1, 'Лиза'), hp(2, 'Настя')], [{ id: 8, name: 'Я' }], 8, 7);
+    expect(map.get(1)?.kind).toBe('create');
+    expect(map.get(2)?.kind).toBe('create');
+  });
+
+  it('creates even a single profile on a phone without profiles', () => {
+    const map = resolveImportProfiles([hp(1, 'Роман')], [], null, 7);
+    expect(map.get(1)?.kind).toBe('create');
+  });
+
+  it('falls back to the active profile when the limit is reached', () => {
+    const local = Array.from({ length: 6 }, (_, i) => ({ id: i + 1, name: 'П' + i }));
+    const map = resolveImportProfiles([hp(1, 'А'), hp(2, 'Б')], local, 1, 7);
+    expect(map.get(1)?.kind).toBe('create');
+    expect(map.get(2)).toEqual({ kind: 'active' });
   });
 });

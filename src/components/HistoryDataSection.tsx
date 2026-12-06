@@ -2,7 +2,8 @@ import { createThemedStyles, useTheme } from '../themeContext';
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
-import { exportHistory, importHistory } from '../data/historyTransfer';
+import { exportHistory, importHistory, type ExportScope } from '../data/historyTransfer';
+import { useProfileStore } from '../store/profileStore';
 import { fonts, spacing } from '../theme';
 import { pluralRu } from '../utils/format';
 import { SectionCard } from './SectionCard';
@@ -18,11 +19,26 @@ export function HistoryDataSection() {
   const styles = useStyles();
   // useState: пока идёт выгрузка или загрузка, кнопки заблокированы и крутится индикатор.
   const [busy, setBusy] = useState<'export' | 'import' | null>(null);
+  const profiles = useProfileStore((s) => s.profiles);
+  const active = useProfileStore((s) => s.profiles.find((p) => p.id === s.activeId));
 
-  const handleExport = async () => {
+  /** Спрашивает, что выгружать, если профилей несколько; с одним профилем выгружает сразу. */
+  const askExport = () => {
+    if (profiles.length < 2) {
+      void handleExport('active');
+      return;
+    }
+    Alert.alert('Что выгрузить?', 'В файл попадут тренировки и параметры выбранных профилей.', [
+      { text: `Только ${active?.name ?? 'выбранный'}`, onPress: () => void handleExport('active') },
+      { text: 'Все профили', onPress: () => void handleExport('all') },
+      { text: 'Отмена', style: 'cancel' },
+    ]);
+  };
+
+  const handleExport = async (scope: ExportScope) => {
     setBusy('export');
     try {
-      const result = await exportHistory();
+      const result = await exportHistory(scope);
       if (!result.ok) Alert.alert('Не удалось выгрузить', result.message);
     } catch {
       Alert.alert('Не удалось выгрузить', 'Не получилось записать файл.');
@@ -39,6 +55,7 @@ export function HistoryDataSection() {
         const lines = [`Добавлено: ${trainings(result.added)}.`];
         if (result.duplicates > 0) lines.push(`Уже были на телефоне: ${result.duplicates}.`);
         if (result.skipped > 0) lines.push(`Повреждены и пропущены: ${result.skipped}.`);
+        if (result.profilesCreated > 0) lines.push(`Профилей заведено: ${result.profilesCreated}.`);
         if (result.profileRestored) lines.push('Профиль восстановлен из файла.');
         Alert.alert('История загружена', lines.join('\n'));
       } else if (!result.canceled) {
@@ -56,16 +73,16 @@ export function HistoryDataSection() {
       <Row
         icon="share-outline"
         title="Выгрузить историю"
-        description="Все тренировки и профиль в один файл: бэкап или перенос на новый телефон."
+        description="Тренировки и профиль в один файл: бэкап, перенос на новый телефон или обмен между профилями."
         loading={busy === 'export'}
         disabled={busy !== null}
-        onPress={handleExport}
+        onPress={askExport}
       />
       <View style={styles.divider} />
       <Row
         icon="download-outline"
         title="Загрузить историю"
-        description="Добавить тренировки из файла. То, что уже есть на телефоне, не перезаписывается."
+        description="Добавить тренировки из файла в нужные профили. То, что уже есть на телефоне, не перезаписывается."
         loading={busy === 'import'}
         disabled={busy !== null}
         onPress={handleImport}

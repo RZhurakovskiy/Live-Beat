@@ -1,4 +1,5 @@
-import { isValidHeightCm, isWorkoutMode, type HrRecovery, type HrSample, type RoutePoint, type UserProfile, type WorkoutSession } from '../types';
+import { PROFILE_COLORS } from '../db/profileMigration';
+import { isValidHeightCm, isWorkoutMode, type HrRecovery, type HrSample, type ProfileRecord, type RoutePoint, type UserProfile, type WorkoutSession } from '../types';
 import { decodePauses } from '../workout/workoutDraftCodec';
 import { isValidMaxHr } from './heartRateZones';
 import { decodeIntervalConfig } from './intervals';
@@ -17,21 +18,36 @@ export const HISTORY_FORMAT = 'livebeat-history';
  * неправильно. Новые необязательные поля тренировки версию не поднимают: старый
  * разборщик их просто не видит.
  */
-export const HISTORY_VERSION = 1;
+export const HISTORY_VERSION = 2;
+
+/**
+ * Профиль в файле истории: параметры, имя и цвет. Идентификатор нужен только внутри файла,
+ * чтобы связать с профилем тренировки (`WorkoutSession.profileId`); на другом телефоне у
+ * того же человека будет другой номер.
+ */
+export interface HistoryProfile extends UserProfile {
+  id: number;
+  name: string;
+  color: string;
+}
 
 /** Содержимое файла истории. */
 export interface HistoryFile {
   format: typeof HISTORY_FORMAT;
   version: number;
   exportedAt: number;
-  profile: UserProfile | null;
+  /** Профили выгрузки. В файлах версии 1 вместо них было одно поле `profile`. */
+  profiles: HistoryProfile[];
   sessions: WorkoutSession[];
 }
 
 /** Разобранный файл: тренировки, прошедшие проверку, профиль и сколько записей отброшено. */
 export interface ParsedHistory {
   ok: true;
-  profile: UserProfile | null;
+  /** Профили из файла. Для файла версии 1 пусто: у него был один безымянный `profile`. */
+  profiles: HistoryProfile[];
+  /** Единственный профиль файла версии 1 или `null`. У файла версии 2 всегда `null`. */
+  legacyProfile: UserProfile | null;
   sessions: WorkoutSession[];
   /** Записей тренировок, которые не прошли проверку и не будут импортированы. */
   skipped: number;
@@ -48,16 +64,41 @@ export interface HistoryParseError {
   error: 'not-json' | 'wrong-format' | 'newer-version';
 }
 
-/** Собирает файл истории из всех тренировок и профиля. */
-export function buildHistoryFile(sessions: WorkoutSession[], profile: UserProfile | null, now: number): string {
+/**
+ * Собирает файл истории: тренировки и профили, которым они принадлежат. В файл попадают
+ * только профили, чьи тренировки в нём есть, плюс профили из `profiles` целиком: так
+ * выгрузка одного профиля не тащит чужие параметры.
+ */
+export function buildHistoryFile(sessions: WorkoutSession[], profiles: ProfileRecord[], now: number): string {
   const file: HistoryFile = {
     format: HISTORY_FORMAT,
     version: HISTORY_VERSION,
     exportedAt: now,
-    profile,
+    profiles: profiles.map((p) => ({
+      id: p.id,
+      name: p.name,
+      color: p.color,
+      weightKg: p.weightKg,
+      ...(p.heightCm !== undefined ? { heightCm: p.heightCm } : {}),
+      age: p.age,
+      gender: p.gender,
+      ...(p.maxHrBpm !== undefined ? { maxHrBpm: p.maxHrBpm } : {}),
+    })),
     sessions,
   };
   return JSON.stringify(file);
+}
+
+/** Профиль файла версии 2 или `null`, если у него нет номера, имени или параметры неправдоподобны. */
+export function decodeHistoryProfile(raw: unknown): HistoryProfile | null {
+  const base = decodeProfile(raw);
+  if (!base) return null;
+  const p = raw as Record<string, unknown>;
+  if (!isNumber(p.id)) return null;
+  const name = typeof p.name === 'string' ? p.name.trim().slice(0, 30) : '';
+  if (name.length === 0) return null;
+  const color = typeof p.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.color) ? p.color : PROFILE_COLORS[0];
+  return { ...base, id: p.id, name, color };
 }
 
 /** Имя файла с датой выгрузки: несколько бэкапов в одной папке не перепутать. */
@@ -129,6 +170,7 @@ export function decodeSession(raw: unknown): WorkoutSession | null {
 
   return {
     id: s.id,
+    ...(isNumber(s.profileId) ? { profileId: s.profileId } : {}),
     mode: s.mode,
     startedAt: s.startedAt,
     endedAt: s.endedAt,
@@ -169,7 +211,17 @@ export function parseHistoryFile(json: string): ParsedHistory | HistoryParseErro
     if (session) sessions.push(session);
     else skipped++;
   }
-  return { ok: true, profile: decodeProfile(f.profile), sessions, skipped };
+  if (f.version < 2) {
+    return { ok: true, profiles: [], legacyProfile: decodeProfile(f.profile), sessions, skipped };
+  }
+  const profiles: HistoryProfile[] = [];
+  if (Array.isArray(f.profiles)) {
+    for (const item of f.profiles) {
+      const profile = decodeHistoryProfile(item);
+      if (profile && !profiles.some((x) => x.id === profile.id)) profiles.push(profile);
+    }
+  }
+  return { ok: true, profiles, legacyProfile: null, sessions, skipped };
 }
 
 /** Что сделает импорт: какие тренировки добавить и сколько уже есть на телефоне. */
@@ -208,4 +260,49 @@ export function historyParseErrorText(error: HistoryParseError['error']): string
     case 'newer-version':
       return 'Файл выгружен более новой версией LiveBeat. Обновите приложение и повторите.';
   }
+}
+
+/**
+ * Куда пойдут тренировки профиля из файла:
+ * - `existing`: в профиль на телефоне с тем же именем;
+ * - `create`: для него заводится новый профиль;
+ * - `active`: в профиль, выбранный сейчас.
+ */
+export type ImportTarget =
+  | { kind: 'existing'; profileId: number }
+  | { kind: 'create'; profile: HistoryProfile }
+  | { kind: 'active' };
+
+/**
+ * Решает, чьими станут тренировки каждого профиля файла. Профиль с тем же именем (без учёта
+ * регистра) объединяется с тем, что на телефоне. Единственный профиль файла без пары идёт
+ * в активный: так файл «Насти» можно загрузить в любой профиль. Несколько непарных получают
+ * новые профили, пока не упрёрся лимит `maxProfiles`; остальные идут в активный. Если на
+ * телефоне профилей нет совсем, создаются все.
+ */
+export function resolveImportProfiles(
+  fileProfiles: HistoryProfile[],
+  local: { id: number; name: string }[],
+  activeId: number | null,
+  maxProfiles: number,
+): Map<number, ImportTarget> {
+  const result = new Map<number, ImportTarget>();
+  const byName = new Map(local.map((p) => [p.name.trim().toLowerCase(), p.id]));
+  const unmatched = fileProfiles.filter((p) => !byName.has(p.name.trim().toLowerCase()));
+  let room = maxProfiles - local.length;
+  const singleToActive = fileProfiles.length === 1 && activeId !== null;
+  for (const p of fileProfiles) {
+    const existing = byName.get(p.name.trim().toLowerCase());
+    if (existing !== undefined) {
+      result.set(p.id, { kind: 'existing', profileId: existing });
+    } else if (singleToActive && unmatched.length === 1) {
+      result.set(p.id, { kind: 'active' });
+    } else if (room > 0) {
+      room--;
+      result.set(p.id, { kind: 'create', profile: p });
+    } else {
+      result.set(p.id, { kind: 'active' });
+    }
+  }
+  return result;
 }
